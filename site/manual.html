@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Manual &amp; Formulas — BPS Transcriptome Atlas (v1.4.0)</title>
+<style>
+  :root { --bg:#fff; --canvas:#f8f9fa; --ink:#202124; --ink-2:#5f6368; --line:#dadce0; --accent:#00709b; --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",Roboto,sans-serif; --mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace; }
+  body { margin:0; font-family:var(--sans); color:var(--ink); background:var(--bg); line-height:1.6; }
+  .wrap { max-width:960px; margin:0 auto; padding:28px 24px 60px; }
+  .top { border-bottom:1px solid var(--line); padding-bottom:12px; margin-bottom:24px; display:flex; justify-content:space-between; align-items:center; }
+  .card { border:1px solid var(--line); border-radius:12px; padding:18px 20px; margin-bottom:16px; background:#fff; }
+  code, pre { font-family:var(--mono); font-size:12.5px; background:var(--canvas); padding:2px 6px; border-radius:5px; }
+  pre { padding:12px; overflow-x:auto; }
+  a { color:var(--accent); text-decoration:none; }
+  a:hover { text-decoration:underline; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <strong>BPS Transcriptome Atlas (v1.4.0) — Technical Manual</strong>
+    <div><a href="index.html">← Back to Portal</a> · <a href="https://github.com/siddugayam/BPS_Transcriptome_Atlas" target="_blank">GitHub</a></div>
+  </div>
+  <div class="card">
+    <h2>1. Integrated Target Scorecard (0–100)</h2>
+    <p>Each of the 6,425 <em>Burkholderia pseudomallei</em> K96243 genes is ranked by combining host induction (<code>host_log2FC</code>), network centrality, virulence (VFDB), broad-spectrum conservation, druggable family, 3D structure (RCSB PDB / AlphaFold), surface/secreted accessibility, experimental essentiality (+10), and intrinsic AMR penalty (-10).</p>
+  </div>
+  <div class="card">
+    <h2>2. Experimental Essentiality (PMC3950516)</h2>
+    <p><code>essential_genes</code> integrates 505 experimentally essential K96243 loci from Moule et al. (2014, <em>mBio</em> <code>PMC3950516</code> Table S1), with 501/505 mapped to RefSeq <code>BPS_RS*</code> locus tags via GFF <code>old_locus_tag</code>, KEGG, STRING, and UniProt. Note: reflects rich-medium laboratory growth rather than <em>in-vivo</em> essentiality.</p>
+  </div>
+  <div class="card">
+    <h2>3. Schrödinger Prime MM-GBSA Selectivity vs. Human ATP5F1B</h2>
+    <p>Top ligands (<code>atlas_ligands_prep.maegz</code>) were docked with Glide SP and rescored with Prime MM-GBSA across <code>sctN</code> (<code>Q63KG6</code>), <code>bsaS</code> (<code>Q63K25</code>), <code>tssH</code> (<code>Q63P32</code>), <code>penA</code> (<code>3W4P</code>), and human mitochondrial F1-ATPase subunit beta (<code>ATP5F1B</code>, <code>P06576</code>, Walker A P-loop <code>GGAGVGKT</code>):</p>
+    <pre>ΔΔG_selectivity = MMGBSA_dG_Bind(Human ATP5F1B) − MMGBSA_dG_Bind(Bacterial Target)</pre>
+    <p>Positive <code>ΔΔG ≥ +3.0 kcal/mol</code> indicates bacterial-selective binding over human mitochondrial ATP synthase.</p>
+  </div>
+  <div class="card">
+    <h2>4. ChEMBL QSAR &amp; SALI Activity Cliffs</h2>
+    <p>All 183 unique ChEMBL <em>B. pseudomallei</em> compounds (<code>pKi_CanB</code>, <code>pKi_CanG</code>, <code>pActivity_Mip</code>, and molar whole-cell <code>pMIC_WholeCell</code>) were evaluated under Bemis-Murcko scaffold splitting with Tukey HSD model tiering, Hussain-Rea MMPA fragmentation, and Structure-Activity Landscape Index:</p>
+    <pre>SALI(i, j) = |Activity_i − Activity_j| / (1 − Tanimoto_Similarity(i, j))</pre>
+  </div>
+  <div class="card">
+    <h2>5. Static JSON Web Services (<code>api/v1/</code>)</h2>
+    <p>All datasets are mirrored as CORS-friendly static JSON files under <a href="api/v1/index.json"><code>api/v1/index.json</code></a> alongside GMT gene sets (<a href="api/v1/BPS_Transcriptome_Atlas_gene_sets.gmt"><code>BPS_Transcriptome_Atlas_gene_sets.gmt</code></a>) and a zero-dependency client (<a href="examples/bps_atlas_client.py"><code>examples/bps_atlas_client.py</code></a>).</p>
+  </div>
+</div>
+</body>
+</html>

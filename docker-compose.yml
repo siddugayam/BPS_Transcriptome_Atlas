@@ -1,0 +1,12 @@
+# One-command deploy: web app (8501) + REST API (8000)
+services:
+  app:
+    build: .
+    ports: ["8501:8501"]
+    restart: unless-stopped
+
+  api:
+    build: .
+    entrypoint: ["uvicorn", "webapp.api:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports: ["8000:8000"]
+    restart: unless-stopped

@@ -1,0 +1,24 @@
+# Core (assembly, database, notebook)
+pandas>=2.0
+numpy>=1.24
+pyarrow>=12
+scipy>=1.10
+scikit-learn>=1.3
+matplotlib>=3.7
+seaborn>=0.12
+networkx>=3.0
+statsmodels>=0.14
+nbformat>=5.9
+jupyter
+ipykernel
+nbconvert
+
+# Atlas embeddings
+umap-learn>=0.5
+
+# Optional GPU acceleration for build/03_build_atlas.py (else CPU fallback)
+# cupy-cuda12x      # match your CUDA version
+
+# Web app (also in webapp/requirements.txt)
+streamlit>=1.30
+plotly>=5.18
