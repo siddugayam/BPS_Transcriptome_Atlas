@@ -93,6 +93,7 @@ write(expr, "expression", "Long-format expression for all genes x samples: raw c
 
 # ---- differential expression (long, all contrasts) --------------------
 DE_FILES = {"host_vs_nonhost": "deseq2_host_vs_nonhost.csv",
+            "mouse_vs_pure": "deseq2_mouse_vs_pure.csv",
             "host_vs_pure": "deseq2_host_vs_pure.csv",
             "stress_vs_pure": "deseq2_stress_vs_pure.csv",
             "biofilm_vs_pure": "deseq2_biofilm_vs_pure.csv",

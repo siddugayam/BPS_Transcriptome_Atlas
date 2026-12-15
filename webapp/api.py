@@ -21,8 +21,8 @@ def find_db():
 
 DB = find_db()
 app = FastAPI(title="BPS Transcriptome Atlas API",
-              description="Read-only API over the Burkholderia pseudomallei transcriptome & translational atlas (v1.4.0).",
-              version="1.4.0")
+              description="Read-only API over the Burkholderia pseudomallei transcriptome & translational atlas (v1.5.0).",
+              version="1.5.0")
 
 def con():
     c = sqlite3.connect(DB)
@@ -38,10 +38,10 @@ def root():
     t = rows("SELECT table_name, n_rows, description FROM _tables ORDER BY table_name")
     meta = rows("SELECT (SELECT COUNT(*) FROM samples) samples, (SELECT COUNT(*) FROM genes) genes, "
                 "(SELECT COUNT(DISTINCT study_accession) FROM samples) studies")[0]
-    return {"resource": "BPS Transcriptome Atlas", "version": "1.4.0", "stats": meta, "tables": t,
-            "endpoints": ["/genes/{gene}", "/genes/search?q=", "/expression/{gene}",
+    return {"resource": "BPS Transcriptome Atlas", "version": "1.5.0", "stats": meta, "tables": t,
+            "endpoints": ["/genes/{gene}", "/genes/{gene}/biochemistry", "/genes/search?q=", "/expression/{gene}",
                           "/de/{contrast}", "/scorecard", "/drug-targets", "/drugs",
-                          "/drugs/pharmacology", "/clinical-trials", "/chembl/bioactivities",
+                          "/drugs/pharmacology", "/drugs/openfda-labels", "/clinical-trials", "/chembl/bioactivities",
                           "/chembl/qsar",
                           "/in-host", "/samples", "/study-design", "/atlas/samples", "/atlas/genes",
                           "/enrichment/{gene_set}", "/gsea/{contrast}", "/clusters",
@@ -76,7 +76,15 @@ def gene(gene: str):
     pdbs = rows("SELECT pdb_id, resolution_A, method, bound_ligands, title, rcsb_url FROM experimental_pdb_structures WHERE Gene=? ORDER BY resolution_A ASC", (gene,))
     ipr = rows("SELECT accession, source_db, entry_name, entry_type, start_pos, end_pos, is_interpro_n FROM interpro_target_domains WHERE Gene=? ORDER BY start_pos ASC", (gene,))
     chembl = rows("SELECT molecule_chembl_id, compound_name, standard_type, standard_relation, standard_value, standard_units, normalized_value_nM, pchembl_value, pubmed_id FROM chembl_bioactivities WHERE Gene=? ORDER BY normalized_value_nM ASC", (gene,))
-    return {**r[0], "go_terms": go, "kegg_pathways": kegg, "pdb_structures": pdbs, "interpro_domains": ipr, "chembl_bioactivities": chembl}
+    biochem = rows("SELECT * FROM gene_biochemistry_xrefs WHERE Gene=?", (gene,))
+    return {**r[0], "biochemistry_xrefs": biochem[0] if biochem else {}, "go_terms": go, "kegg_pathways": kegg, "pdb_structures": pdbs, "interpro_domains": ipr, "chembl_bioactivities": chembl}
+
+@app.get("/genes/{gene}/biochemistry")
+def gene_biochemistry(gene: str):
+    r = rows("SELECT * FROM gene_biochemistry_xrefs WHERE Gene=?", (gene,))
+    if not r:
+        raise HTTPException(404, f"gene {gene} not found")
+    return r[0]
 
 @app.get("/expression/{gene}")
 def expression(gene: str):
@@ -242,6 +250,19 @@ def drugs_pharmacology(compound: Optional[str] = None):
         ch = rows("SELECT * FROM chembl_drugs_and_warnings")
         mc = rows("SELECT * FROM medchem_descriptors")
     return {"fda_pharmacology": fda, "chembl_warnings": ch, "medchem_descriptors": mc}
+
+@app.get("/drugs/openfda-labels")
+def drugs_openfda_labels(compound: Optional[str] = None, boxed_only: bool = False):
+    where, params = [], []
+    if compound:
+        where.append("(compound LIKE ? OR generic_name LIKE ? OR brand_names LIKE ?)")
+        like = f"%{compound}%"
+        params.extend([like, like, like])
+    if boxed_only:
+        where.append("has_boxed_warning=1")
+    w = ("WHERE " + " AND ".join(where)) if where else ""
+    r = rows(f"SELECT * FROM openfda_drug_labels {w} ORDER BY compound ASC", tuple(params))
+    return {"n": len(r), "results": r}
 
 @app.get("/chembl/bioactivities")
 def chembl_bioactivities(gene: Optional[str] = None, target_type: Optional[str] = None, limit: int = 200):

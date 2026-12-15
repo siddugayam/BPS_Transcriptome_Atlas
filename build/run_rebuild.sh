@@ -15,6 +15,9 @@ else python3 $B/14_rebuild_after_requant.py || { echo "ABORT: step 14 failed"; e
 step "2. DESeq2 (R) on corrected counts"
 Rscript $S/deseq2_execution_template.R >/dev/null 2>>/tmp/rebuild.err && echo "  DESeq OK" || echo "  (DESeq FAIL)"
 
+step "2b. Batch-effect correction (limma — must precede co-expression & UMAP)"
+Rscript $B/15_batch_correct.R 2>>/tmp/rebuild.err && echo "  batch-correct OK" || echo "  (batch FAIL)"
+
 step "3. Re-run counts-dependent analysis pipeline"
 for s in build_normalized_matrix highly_variable_genes normalize_and_pca clustering_heatmap \
  gene_coexpression_network optimized_regulatory_network regulatory_network_inference host_specific_network \
@@ -32,9 +35,6 @@ for s in build_normalized_matrix highly_variable_genes normalize_and_pca cluster
  manuscript_target_summary manuscript_summary_tables build_adaptive_atlas_database systems_summary_report ; do
   run $s.py
 done
-
-step "4. Batch-effect correction (limma)"
-Rscript $B/15_batch_correct.R 2>>/tmp/rebuild.err && echo "  batch-correct OK" || echo "  (batch FAIL)"
 
 step "5. Repackage (offline — reuse cached annotation)"
 for p in 01_assemble_data 02_build_database 11_sample_design 03_build_atlas 07_build_enrichment \

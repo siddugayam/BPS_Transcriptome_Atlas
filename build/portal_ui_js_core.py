@@ -177,11 +177,12 @@ function quantileSorted(sorted, q) {
 }
 
 function computeBoxStats(vals) {
-  const n = vals.length;
+  const clean = Array.from(vals || []).map(Number).filter(Number.isFinite);
+  const n = clean.length;
   if (!n) return { n: 0, min: 0, p10: 0, q25: 0, med: 0, q75: 0, p90: 0, max: 0, mean: 0, sd: 0 };
-  const s = [...vals].sort((a, b) => a - b);
+  const s = clean.sort((a, b) => a - b);
   const mean = s.reduce((a, b) => a + b, 0) / n;
-  const sd = Math.sqrt(s.reduce((a, b) => a + (b - mean) ** 2, 0) / n);
+  const sd = n > 1 ? Math.sqrt(s.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1)) : 0;
   return {
     n,
     min: s[0],
@@ -225,7 +226,9 @@ function computeRegressionStats(xs, ys) {
   const r = (sxx > 0 && syy > 0) ? (sxy / Math.sqrt(sxx * syy)) : 0;
   const slope = sxx > 0 ? (sxy / sxx) : 0;
   const intercept = my - slope * mx;
-  const rx = rankVector(xs), ry = rankVector(ys);
+  const xsN = xs.length === n ? xs : Array.prototype.slice.call(xs, 0, n);
+  const ysN = ys.length === n ? ys : Array.prototype.slice.call(ys, 0, n);
+  const rx = rankVector(xsN), ry = rankVector(ysN);
   let mrx = (n + 1) / 2, rxx = 0, ryy = 0, rxy = 0;
   for (let i = 0; i < n; i++) {
     const dx = rx[i] - mrx, dy = ry[i] - mrx;

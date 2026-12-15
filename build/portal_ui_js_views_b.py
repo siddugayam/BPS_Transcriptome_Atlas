@@ -476,7 +476,7 @@ function renderIslandsAndSpecies() {
     { lbl: 'B. mallei ATCC 23344 Orthologs', cnt: nBm, col: '#00709b' },
     { lbl: `B. thailandensis E264 RBH (med ${medBtId}% id)`, cnt: nBt, col: '#0d9488' },
     { lbl: 'Pathogenicity Candidates (Bm+ / Bt−)', cnt: nPath, col: '#c5221f' },
-    { lbl: 'Broad-Spectrum Conserved (4/4 spp.)', cnt: nBroad, col: '#7c3aed' },
+    { lbl: 'Broad-Spectrum Conserved (≥3/4 spp.)', cnt: nBroad, col: '#7c3aed' },
   ];
   const consCards = consItems.map((it, idx) => {
     const bx = 12 + idx * 240;
@@ -1085,17 +1085,18 @@ function renderCliffModeTable() {
   const ep = document.getElementById('qsar-ep-sel').value;
   const qsar = D.qsar || {};
   const box = document.getElementById('cliff-table-container');
+  const fmtFold = v => (v === null || v === undefined) ? '—' : (v < 0.1 ? sci(v) : num(v, v < 1 ? 2 : 1));
   if (cliffMode === 'sali') {
-    const rows = (qsar.sali_cliffs || []).filter(r => !ep || r.Endpoint === ep || (qsar.sali_cliffs || []).filter(x => x.Endpoint === ep).length === 0);
+    const rows = (qsar.sali_cliffs || []).filter(r => !ep || r.Endpoint === ep);
     if (rows[0]) renderCliffPair2D(rows[0], 'sali');
     box.innerHTML = `<table id="sali-tbl">
       <thead><tr><th>Endpoint</th><th>Compound 1</th><th>Compound 2</th><th>&Delta;Act</th><th>Tanimoto</th><th data-term="sali_cliff">SALI</th></tr></thead>
-      <tbody>${rows.map((r, i) => `<tr class="clickable" onclick="renderCliffPair2D(D.qsar.sali_cliffs[${(qsar.sali_cliffs||[]).indexOf(r)}],'sali')">
+      <tbody>${rows.map(r => `<tr class="clickable" onclick="renderCliffPair2D(D.qsar.sali_cliffs[${(qsar.sali_cliffs||[]).indexOf(r)}],'sali')">
         <td class="mono">${esc(r.Endpoint)}</td><td class="mono">${esc(r.Compound_1)}</td><td class="mono">${esc(r.Compound_2)}</td>
         <td class="mono">${num(r.Delta_Activity,2)}</td><td class="mono">${num(r.Similarity,3)}</td><td class="mono"><strong>${num(r.SALI,1)}</strong></td>
       </tr>`).join('')}</tbody></table>`;
   } else if (cliffMode === 'mmpa') {
-    const rows = (qsar.mmpa_pairs || []).filter(r => !ep || r.Endpoint === ep || (qsar.mmpa_pairs || []).filter(x => x.Endpoint === ep).length === 0);
+    const rows = (qsar.mmpa_pairs || []).filter(r => !ep || r.Endpoint === ep);
     if (rows[0]) renderCliffPair2D(rows[0], 'mmpa');
     box.innerHTML = `<table id="mmpa-tbl">
       <thead><tr><th>Endpoint</th><th>Pair</th><th>Transformation (R1 &rarr; R2)</th><th>&Delta;Act</th><th>Fold</th></tr></thead>
@@ -1103,7 +1104,7 @@ function renderCliffModeTable() {
         <td class="mono">${esc(r.Endpoint)}</td><td class="mono">${esc(r.Compound_1)} &rarr; ${esc(r.Compound_2)}</td>
         <td class="mono" style="font-size:0.72rem;">${esc(r.Transformation)}</td>
         <td class="mono" style="color:${(r.Delta_Activity||0)>=0?'var(--emerald)':'var(--crimson)'};">${(r.Delta_Activity>=0?'+':'')+num(r.Delta_Activity,2)}</td>
-        <td class="mono">${num(r.Fold_Change,1)}&times;</td>
+        <td class="mono">${fmtFold(r.Fold_Change)}&times;</td>
       </tr>`).join('')}</tbody></table>`;
   } else {
     const bio = qsar.chembl_bio || [];
@@ -1123,9 +1124,10 @@ function renderCliffPair2D(item, mode) {
   if (!item) return;
   const svg1 = CHEM2D[item.Compound_1] || '<div class="meta-note">2D structure on ChEMBL</div>';
   const svg2 = CHEM2D[item.Compound_2] || '<div class="meta-note">2D structure on ChEMBL</div>';
+  const fmtFold = v => (v === null || v === undefined) ? '—' : (v < 0.1 ? sci(v) : num(v, v < 1 ? 2 : 1));
   const midInfo = mode === 'sali'
     ? `<div style="text-align:center;"><span class="pill pill-bad">SALI ${num(item.SALI, 1)}</span><div class="mono" style="font-size:0.74rem;margin-top:4px;">&Delta;pAct = ${num(item.Delta_Activity, 2)}<br>Tanimoto = ${num(item.Similarity, 3)}</div></div>`
-    : `<div style="text-align:center;"><span class="pill pill-info">MMPA ${num(item.Fold_Change, 1)}&times;</span><div class="mono" style="font-size:0.71rem;margin-top:4px;">${esc((item.Transformation || '').slice(0, 28))}<br>&Delta;cLogP ${num(item.Delta_cLogP, 2)}</div></div>`;
+    : `<div style="text-align:center;"><span class="pill pill-info">MMPA ${fmtFold(item.Fold_Change)}&times;</span><div class="mono" style="font-size:0.71rem;margin-top:4px;">${esc((item.Transformation || '').slice(0, 28))}<br>&Delta;cLogP ${num(item.Delta_cLogP, 2)}</div></div>`;
 
   document.getElementById('cliff-2d-pair-view').innerHTML = `<div class="cliff-pair-box">
     <div style="text-align:center;">
@@ -1258,6 +1260,39 @@ function renderClinMatrixMode(mode, btn) {
   if (!box) return;
   const clin = D.clinical || {};
 
+  if (clinMatrixMode === 'fda') {
+    const fdaRows = clin.openfda_labels || [];
+    const mcSet = new Set((clin.medchem || []).map(x => String(x.compound || '').toLowerCase()));
+    box.innerHTML = `<table id="clin-fda-tbl">
+      <thead>
+        <tr>
+          <th class="sortable" onclick="sortTableBy('clin-fda-tbl',0,'str')">Drug / Brands</th>
+          <th>Atlas Role</th>
+          <th>NDA / Route</th>
+          <th>Boxed Warning</th>
+          <th>FDA Indications &amp; Microbiology Summary</th>
+          <th>Top FAERS Adverse Events</th>
+          <th>DailyMed</th>
+        </tr>
+      </thead>
+      <tbody>${fdaRows.map(r => {
+        const baseName = String(r.compound || '').split(' (')[0].replace(/\s+/g, '_');
+        const canSelect = mcSet.has(String(r.compound || '').toLowerCase()) || mcSet.has(baseName.toLowerCase());
+        const targetName = mcSet.has(String(r.compound || '').toLowerCase()) ? r.compound : baseName;
+        return `<tr class="${canSelect ? 'clickable' : ''}" ${canSelect ? `onclick="selectClinicalDrug('${escAttr(targetName)}')"` : ''}>
+          <td><strong>${esc(r.compound)}</strong>${r.brand_names ? `<div class="meta-note">${esc(smartTrunc(r.brand_names, 42))}</div>` : ''}</td>
+          <td style="font-size:0.74rem;">${esc(r.drug_role || '—')}</td>
+          <td class="mono" style="font-size:0.72rem;">${esc(r.application_number || 'SPL')}<div class="meta-note">${esc(smartTrunc(r.route || '', 26))}</div></td>
+          <td>${r.has_boxed_warning ? `<span class="pill pill-bad" title="${escAttr(smartTrunc(r.boxed_warning || '', 240))}">Boxed Warning</span>` : '<span class="pill pill-ok">No Boxed</span>'}</td>
+          <td style="font-size:0.73rem;">${esc(smartTrunc(r.microbiology_summary || r.indications_and_usage || '', 130))}</td>
+          <td style="font-size:0.72rem;">${esc(smartTrunc(r.faers_top5_reactions || '—', 110))}</td>
+          <td class="mono">${r.dailymed_url ? `<a href="${escAttr(r.dailymed_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation();">SPL &nearr;</a>` : '—'}</td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table>`;
+    return;
+  }
+
   if (clinMatrixMode === 'mic') {
     const mics = clin.whole_cell_mics || [];
     box.innerHTML = `<table id="clin-mic-tbl">
@@ -1368,9 +1403,20 @@ function selectClinicalDrug(cmpdName, skipGalleryRefresh = false) {
   const m = (clin.medchem || []).find(x => x.compound.toLowerCase() === cmpdName.toLowerCase()) || {};
   const qp = (clin.qikprop || []).find(x => x.compound.toLowerCase() === cmpdName.toLowerCase());
   const fda = (clin.fda || []).find(x => (x.compound || '').toLowerCase() === cmpdName.toLowerCase() || (x.atlas_drug || '').toLowerCase() === cmpdName.toLowerCase());
+  const cmpHuman = String(m.compound || cmpdName || '').replace(/_/g, ' ').toLowerCase();
+  const fdaLbl = (clin.openfda_labels || []).find(x => {
+    const c = String(x.compound || '').toLowerCase();
+    return c === cmpHuman || c.startsWith(cmpHuman + ' ') || cmpHuman.startsWith(c + ' ');
+  });
   const cw = (clin.chembl_warnings || []).find(x => (x.compound || '').toLowerCase() === cmpdName.toLowerCase());
   const linkedGenes = (clin.gene_drugs || []).filter(g => (g.drug || '').toLowerCase() === cmpdName.toLowerCase());
   const svg = CHEM2D[m.compound || cmpdName] || '';
+
+  const isApprovedDrug = Boolean(fdaLbl || (cw && Number(cw.max_phase || 0) >= 4));
+  const hasBoxed = Boolean((fdaLbl && fdaLbl.has_boxed_warning) || (cw && cw.black_box_warning));
+  const boxedBadge = isApprovedDrug
+    ? (hasBoxed ? '<span class="pill pill-bad">US Boxed Warning</span>' : '<span class="pill pill-ok">No US Boxed Warning</span>')
+    : '<span class="pill pill-neutral">Preclinical / Not FDA-Approved</span>';
 
   const renderExpandableText = (label, rawText, maxChars = 220) => {
     if (!rawText) return '';
@@ -1379,6 +1425,16 @@ function selectClinicalDrug(cmpdName, skipGalleryRefresh = false) {
     return `<div><strong>${label}:</strong> ${esc(smartTrunc(txt, maxChars))} <details style="display:inline-block;margin-top:2px;"><summary style="cursor:pointer;color:var(--accent);font-weight:600;font-size:0.73rem;">Show full label text</summary><div style="margin-top:4px;padding:6px 9px;background:var(--canvas);border-radius:6px;border:1px solid var(--line-soft);">${esc(txt)}</div></details></div>`;
   };
 
+  const brandDisp = (fdaLbl && fdaLbl.brand_names) || (fda && fda.trade_names) || '';
+  const fdaMetaStrip = fdaLbl
+    ? `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:5px;">
+        ${fdaLbl.application_number ? `<span class="pill pill-neutral mono">${esc(fdaLbl.application_number)}</span>` : ''}
+        ${fdaLbl.route ? `<span class="pill pill-neutral">${esc(smartTrunc(fdaLbl.route, 34))}</span>` : ''}
+        ${fdaLbl.unii ? `<span class="pill pill-neutral mono">UNII ${esc(fdaLbl.unii)}</span>` : ''}
+        ${fdaLbl.dailymed_url ? `<a class="xref-pill" href="${escAttr(fdaLbl.dailymed_url)}" target="_blank" rel="noopener">DailyMed FDA SPL Label &nearr;</a>` : ''}
+      </div>`
+    : '';
+
   document.getElementById('drug-monograph-card').innerHTML = `
     <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
       ${svg ? `<div style="width:150px;height:115px;border:1px solid var(--line-soft);border-radius:10px;padding:4px;background:#fcfcfd;display:flex;align-items:center;justify-content:center;">${svg}</div>` : ''}
@@ -1386,9 +1442,10 @@ function selectClinicalDrug(cmpdName, skipGalleryRefresh = false) {
         <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
           <h2 style="margin:0;font-size:1.12rem;">${esc(String(m.compound || cmpdName).replace(/_/g, ' '))}</h2>
           ${m.chembl_id ? `<span class="pill pill-info mono">${esc(m.chembl_id)}</span>` : ''}
-          ${cw && cw.black_box_warning ? '<span class="pill pill-bad">US Boxed Warning</span>' : '<span class="pill pill-ok">No Boxed Warning</span>'}
+          ${boxedBadge}
         </div>
-        <div class="meta-note" style="margin-top:3px;">${esc(m.category || '')}${fda && fda.trade_names ? ' · Brands: '+esc(smartTrunc(fda.trade_names, 65)) : ''}</div>
+        <div class="meta-note" style="margin-top:3px;">${esc((fdaLbl && fdaLbl.drug_role) || m.category || '')}${brandDisp ? ' · Brands: '+esc(smartTrunc(brandDisp, 65)) : ''}</div>
+        ${fdaMetaStrip}
         <div class="mono" style="font-size:0.71rem;color:var(--ink-2);margin-top:6px;word-break:break-all;">SMILES: ${esc(m.canonical_smiles || '—')}</div>
       </div>
     </div>
@@ -1404,8 +1461,10 @@ function selectClinicalDrug(cmpdName, skipGalleryRefresh = false) {
     </div>` : ''}
 
     <div style="font-size:0.77rem;color:var(--ink-2);display:flex;flex-direction:column;gap:6px;line-height:1.5;">
-      ${fda && fda.mechanism_of_action ? renderExpandableText('FDA Mechanism', fda.mechanism_of_action, 225) : (cw && cw.mechanism_of_action ? renderExpandableText('ChEMBL Mechanism', cw.mechanism_of_action, 225) : '')}
-      ${fda && fda.fda_indications ? renderExpandableText('FDA Indications', fda.fda_indications, 215) : ''}
+      ${fdaLbl && fdaLbl.boxed_warning ? `<div style="background:#fef2f2;border:1px solid #fecaca;padding:6px 9px;border-radius:6px;color:#991b1b;">${renderExpandableText('Official US FDA Boxed Warning', fdaLbl.boxed_warning, 210)}</div>` : ''}
+      ${(fdaLbl && (fdaLbl.microbiology_summary || fdaLbl.mechanism_of_action)) ? renderExpandableText('openFDA Mechanism & Microbiology', fdaLbl.microbiology_summary || fdaLbl.mechanism_of_action, 230) : (fda && fda.mechanism_of_action ? renderExpandableText('FDA Mechanism', fda.mechanism_of_action, 225) : (cw && cw.mechanism_of_action ? renderExpandableText('ChEMBL Mechanism', cw.mechanism_of_action, 225) : ''))}
+      ${(fdaLbl && fdaLbl.indications_and_usage) ? renderExpandableText('openFDA Indications & Usage', fdaLbl.indications_and_usage, 215) : (fda && fda.fda_indications ? renderExpandableText('FDA Indications', fda.fda_indications, 215) : '')}
+      ${fdaLbl && fdaLbl.faers_top5_reactions ? `<div><strong>openFDA FAERS Top Reported Events:</strong> <span class="mono" style="font-size:0.73rem;">${esc(fdaLbl.faers_top5_reactions)}</span></div>` : ''}
       ${cw && cw.regulatory_warnings ? `<div style="color:var(--crimson);"><strong>Regulatory Safety:</strong> ${esc(cw.regulatory_warnings)}</div>` : ''}
       ${linkedGenes.length ? `<div><strong>K96243 Target-Family Loci (${linkedGenes.length}):</strong> ${linkedGenes.slice(0, 12).map(g => `<a href="#gene=${escAttr(g.Gene)}" onclick="jumpToGene('${escAttr(g.Gene)}');return false;">${esc(g.Symbol || g.Gene)}</a>`).join(', ')}</div>` : ''}
     </div>
@@ -1414,33 +1473,63 @@ function selectClinicalDrug(cmpdName, skipGalleryRefresh = false) {
 
 function renderTrialsAndLit() {
   const clin = D.clinical || {};
-  document.getElementById('trials-tbody').innerHTML = (clin.trials || []).map(t => `<tr>
-    <td class="mono"><a href="${escAttr(t.trial_url)}" target="_blank" rel="noopener"><strong>${esc(t.nct_id)}</strong></a></td>
-    <td>${esc(t.phase)}</td>
-    <td><span class="pill ${t.overall_status==='COMPLETED'?'pill-ok':(t.overall_status==='RECRUITING'?'pill-info':'pill-neutral')}">${esc(t.overall_status)}</span></td>
-    <td class="mono" data-sort="${t.enrollment || 0}">${t.enrollment ? t.enrollment.toLocaleString() : '—'}</td>
-    <td>${esc(t.countries)}</td>
-    <td><strong>${esc(t.matched_atlas_drugs)}</strong></td>
-    <td><strong>${esc(t.brief_title)}</strong><div class="meta-note">${esc(smartTrunc(t.primary_outcome || '', 96))}</div></td>
-  </tr>`).join('');
+  document.getElementById('trials-tbody').innerHTML = (clin.trials || []).map(t => {
+    const scope = t.clinical_scope || 'Melioidosis';
+    const scopeCls = scope === 'Melioidosis' ? 'pill-info' : 'pill-neutral';
+    return `<tr>
+      <td class="mono"><a href="${escAttr(t.trial_url)}" target="_blank" rel="noopener"><strong>${esc(t.nct_id)}</strong> &nearr;</a></td>
+      <td><span class="pill ${scopeCls}">${esc(smartTrunc(scope, 24))}</span></td>
+      <td>${esc(t.phase)}</td>
+      <td><span class="pill ${t.overall_status==='COMPLETED'?'pill-ok':(t.overall_status==='RECRUITING'?'pill-info':'pill-neutral')}">${esc(t.overall_status)}</span></td>
+      <td class="mono" data-sort="${t.enrollment || 0}">${t.enrollment ? t.enrollment.toLocaleString() : '—'}</td>
+      <td>${esc(t.countries || '—')}</td>
+      <td><strong>${esc(t.matched_atlas_drugs || '—')}</strong></td>
+      <td><strong>${esc(t.brief_title)}</strong><div class="meta-note">${esc(smartTrunc(t.primary_outcome || '', 96))}</div></td>
+    </tr>`;
+  }).join('');
+
+  const fdaTbody = document.getElementById('openfda-tbody');
+  if (fdaTbody) {
+    const fq = ((document.getElementById('fda-lbl-q') || {}).value || '').trim().toLowerCase();
+    const fdaRows = (clin.openfda_labels || []).filter(r => {
+      if (!fq) return true;
+      const hay = `${r.compound} ${r.brand_names||''} ${r.drug_role||''} ${r.application_number||''} ${r.route||''} ${r.has_boxed_warning ? 'boxed warning' : ''} ${r.indications_and_usage||''} ${r.microbiology_summary||''} ${r.faers_top5_reactions||''}`.toLowerCase();
+      return hay.includes(fq);
+    });
+    fdaTbody.innerHTML = fdaRows.map(r => `<tr>
+      <td><strong>${esc(r.compound)}</strong>${r.brand_names ? `<div class="meta-note">${esc(smartTrunc(r.brand_names, 42))}</div>` : ''}</td>
+      <td style="font-size:0.74rem;">${esc(r.drug_role || '—')}</td>
+      <td class="mono" style="font-size:0.72rem;">${esc(r.application_number || 'SPL')}<div class="meta-note">${esc(smartTrunc(r.route || '', 26))}</div></td>
+      <td>${r.has_boxed_warning ? `<span class="pill pill-bad" title="${escAttr(smartTrunc(r.boxed_warning || '', 240))}">Boxed Warning</span>` : '<span class="pill pill-ok">No Boxed</span>'}</td>
+      <td style="font-size:0.73rem;">${esc(smartTrunc(r.microbiology_summary || r.indications_and_usage || '', 130))}</td>
+      <td style="font-size:0.72rem;">${esc(smartTrunc(r.faers_top5_reactions || '—', 110))}</td>
+      <td class="mono">${r.dailymed_url ? `<a href="${escAttr(r.dailymed_url)}" target="_blank" rel="noopener">SPL &nearr;</a>` : '—'}</td>
+    </tr>`).join('');
+  }
 
   const litAll = (D.host && D.host.literature) ? D.host.literature : [];
   const catSel = document.getElementById('lit-cat-sel');
   if (catSel.options.length <= 1 && litAll.length) {
     const cats = Array.from(new Set(litAll.map(l => l.topic_category).filter(Boolean))).sort();
-    catSel.innerHTML = '<option value="ALL">All categories (90 papers)</option>' + cats.map(c => `<option value="${escAttr(c)}">${esc(c)}</option>`).join('');
+    catSel.innerHTML = `<option value="ALL">All categories (${litAll.length} papers)</option>` + cats.map(c => `<option value="${escAttr(c)}">${esc(c)}</option>`).join('');
   }
   const cf = catSel.value;
   const q = (document.getElementById('lit-q').value || '').trim().toLowerCase();
-  const filt = litAll.filter(l => (cf === 'ALL' || l.topic_category === cf) && (!q || `${l.title} ${l.first_author} ${l.journal} ${l.matched_entities||''}`.toLowerCase().includes(q)));
+  const filt = litAll.filter(l => (cf === 'ALL' || l.topic_category === cf) && (!q || `${l.pmid||''} ${l.doi||''} ${l.title} ${l.first_author} ${l.journal} ${l.matched_entities||''}`.toLowerCase().includes(q)));
 
-  document.getElementById('lit-tbody').innerHTML = filt.map(l => `<tr>
-    <td class="mono" data-sort="${l.pub_year || 0}">${esc(l.pub_year)}</td>
-    <td class="mono" data-sort="${l.cited_by_count || 0}">${l.cited_by_count ?? 0}</td>
-    <td><span class="pill pill-neutral">${esc(l.topic_category)}</span></td>
-    <td>${esc(l.first_author)} · <em>${esc(l.journal)}</em></td>
-    <td><a href="${escAttr(l.europepmc_url)}" target="_blank" rel="noopener"><strong>${esc(l.title)}</strong></a></td>
-  </tr>`).join('');
+  document.getElementById('lit-tbody').innerHTML = filt.map(l => {
+    const pmUrl = l.pubmed_url || (l.pmid ? `https://pubmed.ncbi.nlm.nih.gov/${encodeURIComponent(l.pmid)}/` : l.europepmc_url);
+    const doiHtml = l.doi ? `<div class="meta-note"><a href="https://doi.org/${encodeURIComponent(l.doi)}" target="_blank" rel="noopener">DOI &nearr;</a></div>` : '';
+    const entHtml = l.matched_entities ? `<div class="meta-note">Entities: ${esc(smartTrunc(l.matched_entities, 78))}</div>` : '';
+    return `<tr>
+      <td class="mono" data-sort="${l.pub_year || 0}">${esc(l.pub_year)}</td>
+      <td class="mono">${l.pmid ? `<a href="${escAttr(pmUrl)}" target="_blank" rel="noopener"><strong>PMID ${esc(l.pmid)}</strong> &nearr;</a>` : '—'}${doiHtml}</td>
+      <td class="mono" data-sort="${l.cited_by_count || 0}">${l.cited_by_count ?? 0}</td>
+      <td><span class="pill pill-neutral">${esc(l.topic_category)}</span></td>
+      <td>${esc(l.first_author)} · <em>${esc(l.journal)}</em></td>
+      <td><a href="${escAttr(pmUrl)}" target="_blank" rel="noopener"><strong>${esc(l.title)}</strong></a>${entHtml}</td>
+    </tr>`;
+  }).join('');
 }
 
 function renderHostHdtView() {
@@ -1519,20 +1608,36 @@ function renderHostHdtView() {
 }
 
 /* Client-Side Batch Signature Triage + Exact Log-Factorial Hypergeometric ORA */
-const LOG_FACT = new Float64Array(6500);
-for (let i = 2; i < LOG_FACT.length; i++) LOG_FACT[i] = LOG_FACT[i - 1] + Math.log(i);
+const LOG_FACT = [0, 0];
+function ensureLogFact(maxN) {
+  while (LOG_FACT.length <= maxN) {
+    const i = LOG_FACT.length;
+    LOG_FACT.push(LOG_FACT[i - 1] + Math.log(i));
+  }
+}
+ensureLogFact(6500);
 function logChoose(n, k) {
   if (k < 0 || k > n) return -Infinity;
+  ensureLogFact(n);
   return LOG_FACT[n] - LOG_FACT[k] - LOG_FACT[n - k];
 }
 function exactHypergeomTail(k, M, n, N = 6425) {
   if (k <= 0) return 1.0;
   const maxI = Math.min(n, M);
+  if (k > maxI) return 0.0;
+  ensureLogFact(N);
   const denom = logChoose(N, n);
-  let sumP = 0.0;
+  const logTerms = [];
+  let maxLog = -Infinity;
   for (let i = k; i <= maxI; i++) {
-    sumP += Math.exp(logChoose(M, i) + logChoose(N - M, n - i) - denom);
+    const lt = logChoose(M, i) + logChoose(N - M, n - i) - denom;
+    logTerms.push(lt);
+    if (lt > maxLog) maxLog = lt;
   }
+  if (!Number.isFinite(maxLog)) return 0.0;
+  let acc = 0.0;
+  for (let j = 0; j < logTerms.length; j++) acc += Math.exp(logTerms[j] - maxLog);
+  const sumP = Math.exp(maxLog + Math.log(acc));
   return Math.min(1.0, Math.max(0.0, sumP));
 }
 
@@ -1694,7 +1799,7 @@ function exportBatchNotebook() {
     cells: [
       {
         cell_type: 'markdown', metadata: {},
-        source: ['# BPS Transcriptome Atlas (v1.4.0) — Reproducible Gene Signature Verification\n',
+        source: ['# BPS Transcriptome Atlas (v1.5.0) — Reproducible Gene Signature Verification\n',
                  'Auto-generated client-side verification notebook querying the static REST JSON v1 API.']
       },
       {
@@ -1777,7 +1882,20 @@ function getSqlVirtualTable(name) {
   if (t === 'chembl_bioactivities') return (D.qsar && D.qsar.chembl_bio) || [];
   if (t === 'medchem_descriptors') return (D.clinical && D.clinical.medchem) || [];
   if (t === 'schrodinger_admet') return (D.clinical && D.clinical.qikprop) || [];
+  if (t === 'openfda_drug_labels') return (D.clinical && D.clinical.openfda_labels) || [];
   if (t === 'clinical_trials') return (D.clinical && D.clinical.trials) || [];
+  if (t === 'gene_biochemistry_xrefs') {
+    return GENES.map(g => {
+      const bc = (D.details && D.details[g.Gene] && D.details[g.Gene].biochem) || {};
+      return {
+        Gene: g.Gene, Legacy_Locus: g.Legacy || null, Symbol: g.Symbol || null, UniProt: g.UniProt || null,
+        Reviewed_Status: bc.rev || null, Mass_Da: bc.mass ?? null, EC_Number: g.EC_Number || null,
+        Rhea_IDs: bc.rhea || null, Catalytic_Activity: bc.cat || null, Cofactors: bc.cof || null,
+        Metabolic_Pathway: bc.path || null, Processing_Summary: bc.proc || null,
+        Curated_PMIDs: bc.pmids || null, N_Locus_Specific_PMIDs: bc.n_pm ?? 0, PubMed_Search_URL: bc.pm_url || null
+      };
+    });
+  }
   if (t === 'host_directed_targets') return (D.host && D.host.hdt_targets) || [];
   if (t === 'host_reactome_pathways') return (D.host && D.host.reactome) || [];
   if (t === 'curated_literature') return (D.host && D.host.literature) || [];
@@ -1795,6 +1913,8 @@ function evalSimpleSqlCond(row, condStr) {
     if (!p) continue;
     let m = p.match(/^([A-Za-z0-9_]+)\s+IS\s+NOT\s+NULL$/i);
     if (m) { if (row[m[1]] === null || row[m[1]] === undefined || row[m[1]] === '') return false; continue; }
+    m = p.match(/^([A-Za-z0-9_]+)\s+IS\s+NULL$/i);
+    if (m) { if (row[m[1]] !== null && row[m[1]] !== undefined && row[m[1]] !== '') return false; continue; }
     m = p.match(/^([A-Za-z0-9_]+)\s+LIKE\s+'([^']*)'$/i);
     if (m) {
       const needle = m[2].replace(/%/g, '').toLowerCase();
@@ -1802,7 +1922,7 @@ function evalSimpleSqlCond(row, condStr) {
       continue;
     }
     m = p.match(/^([A-Za-z0-9_]+)\s*(>=|<=|!=|<>|=|>|<)\s*(.+)$/);
-    if (!m) continue;
+    if (!m) return false;
     const col = m[1], op = m[2];
     let rhsRaw = m[3].trim();
     const isStr = (rhsRaw.startsWith("'") && rhsRaw.endsWith("'")) || (rhsRaw.startsWith('"') && rhsRaw.endsWith('"'));
@@ -1831,9 +1951,13 @@ function runClientSqlQuery() {
     return;
   }
   const [, selPart, tblName, wherePart, orderCol, orderDir, limStr] = m;
+  if (wherePart && /\b(?:OR|IN|BETWEEN)\b/i.test(wherePart.replace(/'[^']*'/g, ''))) {
+    statusEl.innerHTML = '<span style="color:var(--crimson);">Client-side SQL console supports conjunctive <code>AND</code> predicates (<code>=, !=, &lt;, &gt;, &lt;=, &gt;=, LIKE, IS [NOT] NULL</code>); download <code>bps_transcriptome.db</code> for full SQLite <code>OR / IN / JOIN</code> queries.</span>';
+    return;
+  }
   const src = getSqlVirtualTable(tblName);
   if (!src) {
-    statusEl.innerHTML = `<span style="color:var(--crimson);">Table <code>${esc(tblName)}</code> is not bundled in client memory (download <code>bps_transcriptome.db</code> for arbitrary 86-table joins, or query <code>genes</code>, <code>samples</code>, <code>studies</code>, <code>schrodinger_mmgbsa_selectivity</code>, <code>qsar_model_benchmarks</code>, <code>sali_activity_cliffs</code>, <code>medchem_descriptors</code>, <code>clinical_trials</code>, <code>host_directed_targets</code>, <code>resistance_mutations</code>, <code>variant_annotations</code>, <code>_tables</code>).</span>`;
+    statusEl.innerHTML = `<span style="color:var(--crimson);">Table <code>${esc(tblName)}</code> is not bundled in client memory (download <code>bps_transcriptome.db</code> for arbitrary 88-table joins, or query <code>genes</code>, <code>gene_biochemistry_xrefs</code>, <code>samples</code>, <code>studies</code>, <code>schrodinger_mmgbsa_selectivity</code>, <code>qsar_model_benchmarks</code>, <code>sali_activity_cliffs</code>, <code>medchem_descriptors</code>, <code>openfda_drug_labels</code>, <code>clinical_trials</code>, <code>curated_literature</code>, <code>host_directed_targets</code>, <code>resistance_mutations</code>, <code>variant_annotations</code>, <code>_tables</code>).</span>`;
     return;
   }
   let rows = wherePart ? src.filter(r => evalSimpleSqlCond(r, wherePart)) : [...src];
@@ -1871,18 +1995,19 @@ function exportSqlResultCSV() {
 
 function renderApiAndTables() {
   const eps = [
-    ['api/v1/index.json', 'Release v1.4.0 metadata, denominators & all 86 SQLite table schemas'],
+    ['api/v1/index.json', 'Release v1.5.0 metadata, denominators & all 88 SQLite table schemas'],
     ['api/v1/genes_compact.json', 'Columnar catalogue of all 6,425 K96243 loci + Target Scorecard & TraDIS essentiality'],
-    ['api/v1/genes/BPS_RS26365.json', 'Per-gene static REST endpoint (all 6,425 genes supported: api/v1/genes/{BPS_RS*}.json)'],
+    ['api/v1/genes/BPS_RS26365.json', 'Per-gene static REST endpoint with UniProt biochemistry & PMIDs (all 6,425 genes supported)'],
     ['api/v1/atlas_umap.json', '212 Sample UMAP/PCA + 6 adaptive axes + 18 BioProjects + 3,000 Gene UMAP (12 clusters)'],
-    ['api/v1/de_contrasts.json', 'All 6 DESeq2 contrasts across 6,375 quantified genes (38,250 records)'],
-    ['api/v1/enrichment_gsea.json', '2,904 GSEA results with leading-edge genes + 714 ssGSEA scores + module ORA'],
+    ['api/v1/de_contrasts.json', 'All 6 DESeq2 contrasts across 6,375 quantified genes (38,250 records + per-contrast baseMean)'],
+    ['api/v1/enrichment_gsea.json', '2,904 GSEA results with leading-edge genes + 714 ssGSEA scores + unbiased BH-FDR module ORA'],
     ['api/v1/networks_operons.json', 'Co-expression backbone, TF regulatory edges, 2,052 STRING PPIs & 145 genomic islands'],
     ['api/v1/amr_variants.json', '108 AMR-host dual-role profiles, 18 PubMed resistance mutations & 2,558 coding variants'],
     ['api/v1/selectivity_mmgbsa.json', '115 Prime MM-GBSA & human ATP5F1B evaluations + 18 SiteMap pockets + 333 PDBs'],
-    ['api/v1/qsar_sali.json', '40 QSAR benchmarks, Tukey tiers, 732 predictions, 673 SALI cliffs & 262 MMPA pairs'],
-    ['api/v1/clinical_drugs.json', '13 ClinicalTrials.gov studies, 29 RDKit CNS MPO / eNTRY profiles, QikProp & FDA/ChEMBL'],
-    ['api/v1/host_hdt_lit.json', 'Dual-RNA-seq mouse host transcripts, 32 Open Targets HDTs, 60 Reactome & 90 papers'],
+    ['api/v1/qsar_sali.json', '40 QSAR benchmarks, Tukey tiers, 732 predictions, all 673 SALI cliffs & all 262 MMPA pairs'],
+    ['api/v1/clinical_drugs.json', '23 ClinicalTrials.gov studies, 23 openFDA labels, 29 RDKit CNS MPO / eNTRY & QikProp profiles'],
+    ['api/v1/openfda_labels.json', '23 official US FDA SPL drug labels, NDA/ANDA/BLA metadata, Boxed Warnings, DailyMed & FAERS'],
+    ['api/v1/host_hdt_lit.json', 'Dual-RNA-seq mouse host transcripts, 32 Open Targets HDTs, 60 Reactome & 268 PubMed papers'],
     ['api/v1/BPS_Transcriptome_Atlas_gene_sets.gmt', 'Standard GMT library for GSEA, Enrichr & offline ORA'],
   ];
   document.getElementById('api-endpoints-tbody').innerHTML = eps.map(([u, d]) =>
@@ -1929,6 +2054,8 @@ function initPortal() {
   if (m.qsar_compounds) document.getElementById('kpi-n-qsar').textContent = m.qsar_compounds.toLocaleString();
   if (m.pdb_structures) document.getElementById('kpi-n-pdb').textContent = m.pdb_structures.toLocaleString();
   if (m.clinical_trials) document.getElementById('kpi-n-trials').textContent = m.clinical_trials.toLocaleString();
+  if (m.openfda_labels && document.getElementById('kpi-n-fda')) document.getElementById('kpi-n-fda').textContent = m.openfda_labels.toLocaleString();
+  if (m.curated_papers && document.getElementById('kpi-n-lit')) document.getElementById('kpi-n-lit').textContent = m.curated_papers.toLocaleString();
 
   initTermPopovers();
   renderQuickGenePicker();

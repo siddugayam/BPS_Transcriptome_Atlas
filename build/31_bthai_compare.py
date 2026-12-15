@@ -34,7 +34,7 @@ def blastp(q, db_fa, dbname, out):
     subprocess.run(["makeblastdb", "-in", dbname + ".faa", "-dbtype", "prot", "-out", dbname],
                    cwd=WORK, check=True, capture_output=True)
     subprocess.run(["blastp", "-query", "q_" + dbname + ".faa", "-db", dbname, "-out", out,
-                    "-evalue", "1e-5", "-max_target_seqs", "1", "-outfmt", "6 qseqid sseqid pident bitscore",
+                    "-evalue", "1e-5", "-max_target_seqs", "25", "-outfmt", "6 qseqid sseqid pident bitscore",
                     "-num_threads", "14"], cwd=WORK, check=True)
     return pd.read_csv(out, sep="\t", header=None, names=["q", "s", "pident", "bits"]).sort_values(
         "bits", ascending=False).drop_duplicates("q")
@@ -54,14 +54,16 @@ if os.path.exists(oh):
     o = pd.read_csv(oh, sep="\t")
     mal = set(o[o.organism == "B_mallei"].Gene)
 
-genes = pd.read_sql("SELECT Gene, Gene_Name_Final AS Symbol, Product_Final AS Product, Is_Virulence FROM genes", con := sqlite3.connect(DB))
+genes = pd.read_sql("SELECT Gene, Protein_ID, Gene_Name_Final AS Symbol, Product_Final AS Product, Is_Virulence FROM genes", con := sqlite3.connect(DB))
+is_cds = genes["Protein_ID"].notna() & (genes["Protein_ID"].astype(str).str.strip() != "")
 bt_hit = dict(zip(fwd.q, fwd.pident))
 bt_ortho = set(fwd[fwd.rbh].q)
 genes["Bthai_pident"] = genes.Gene.map(bt_hit)
-genes["Bthai_ortholog"] = genes.Gene.isin(bt_ortho)
+genes["Bthai_ortholog"] = genes.Gene.isin(bt_ortho).where(is_cds, None)
 genes["In_Bmallei"] = genes.Gene.isin(mal)
-# pathogenicity candidate: in pathogen sibling, absent in avirulent Bt
-genes["Pathogenicity_candidate"] = genes.In_Bmallei & ~genes.Gene.isin(set(fwd[fwd.pident >= 40].q))
+# pathogenicity candidate: protein-coding, in sibling B. mallei, absent in avirulent Bt
+genes["Pathogenicity_candidate"] = is_cds & genes.In_Bmallei & ~genes.Gene.isin(set(fwd[fwd.pident >= 40].q))
+genes = genes.drop(columns=["Protein_ID"])
 genes.to_sql("species_comparison", con, if_exists="replace", index=False)
 con.execute("CREATE INDEX IF NOT EXISTS ix_spc ON species_comparison(Gene)")
 reg = pd.read_sql("SELECT * FROM _tables", con); reg = reg[reg.table_name != "species_comparison"]

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """portal_manual.py — Generate the comprehensive ArchWiki/academic technical &
 mathematical specification manual (site/manual.html and site/USER_MANUAL.md)
-with offline bundled KaTeX rendering for BPS Transcriptome Atlas (v1.4.0)."""
+with offline bundled KaTeX rendering for BPS Transcriptome Atlas (v1.5.0)."""
 
 import html as html_lib
 import os
@@ -13,9 +13,9 @@ SECTIONS = [
         "num": "1",
         "id": "overview",
         "title": "Overview, scope and reference denominators",
-        "html": """<p><strong>BPS Transcriptome Atlas (<code>v1.4.0</code>)</strong> is a zero-server browser workbench, static REST/GMT web service, SQLite relational database (<code>database/bps_transcriptome.db</code>, <code>86</code> registered tables + <code>3</code> views + <code>FTS5</code> search), and reproducible Python/R build pipeline for <i>Burkholderia pseudomallei</i> strain <strong>K96243</strong> (<code>NC_006350.1</code> / <code>NC_006351.1</code>), the Gram-negative causative agent of melioidosis. Client-side batch gene triage, exact hypergeometric over-representation analysis (ORA), multi-gene expression heatmaps, and in-browser structured SQL queries execute locally in browser memory without transmitting user data to an external server.</p>
+        "html": """<p><strong>BPS Transcriptome Atlas (<code>v1.5.0</code>)</strong> is a zero-server browser workbench, static REST/GMT web service, SQLite relational database (<code>database/bps_transcriptome.db</code>, <code>88</code> registered tables + <code>3</code> views + <code>FTS5</code> search), and reproducible Python/R build pipeline for <i>Burkholderia pseudomallei</i> strain <strong>K96243</strong> (<code>NC_006350.1</code> / <code>NC_006351.1</code>), the Gram-negative causative agent of melioidosis. Client-side batch gene triage, exact hypergeometric over-representation analysis (ORA), multi-gene expression heatmaps, and in-browser structured SQL queries execute locally in browser memory without transmitting user data to an external server.</p>
 
-<h3 id="overview-denominators">1.1 Frozen v1.4.0 multi-modal denominators</h3>
+<h3 id="overview-denominators">1.1 Frozen v1.5.0 multi-modal denominators</h3>
 <table class="wikitable">
   <thead>
     <tr>
@@ -36,12 +36,12 @@ SECTIONS = [
     <tr><td>3D structural proteome &amp; homologies</td><td>RCSB PDB + AlphaFold DB v6 PAE + InterPro-N + Foldseek</td><td><code>333</code> PDBs (<code>122</code> genes) &middot; <code>317</code> domains &middot; <code>853</code> Foldseek hits</td><td>Bundled offline coordinates &amp; docked poses in <code>site/struct3d/*.js</code></td></tr>
     <tr><td>3D druggability &amp; human counter-screen</td><td>Schr&ouml;dinger 2026-3 <code>SiteMap</code> + <code>Glide SP</code> + <code>Prime MM-GBSA</code></td><td><code>18</code> SiteMap pockets &middot; <code>92</code> Glide SP &middot; <code>115</code> MM-GBSA poses</td><td>Counter-screened vs. human mitochondrial <code>ATP5F1B</code> (<code>P06576</code>)</td></tr>
     <tr><td>Cheminformatics, QSAR &amp; activity cliffs</td><td>ChEMBL + RDKit Bemis-Murcko QSAR + <code>MMPA</code> / <code>SALI</code></td><td><code>847</code> bioactivities &middot; <code>183</code> QSAR compounds &middot; <code>673</code> SALI cliffs</td><td><code>40</code> model benchmarks + Tukey HSD (<code>&alpha; = 0.05</code>) + <code>262</code> MMPA pairs</td></tr>
-    <tr><td>Clinical regimens, CNS MPO &amp; host HDT</td><td>ClinicalTrials.gov + FDA/ChEMBL + Dual-RNA-seq + Open Targets</td><td><code>13</code> trials (<code>29,899</code> subj) &middot; <code>29</code> medchem &middot; <code>32</code> HDT &middot; <code>90</code> papers</td><td><code>PRJEB49023</code> infected mouse tissue (<code>35,506</code> host transcripts, <code>604</code> Reactome)</td></tr>
+    <tr><td>Clinical regimens, openFDA SPL, CNS MPO &amp; HDT</td><td>ClinicalTrials.gov v2 + openFDA + ChEMBL + Dual-RNA-seq + PubMed</td><td><code>23</code> trials &middot; <code>23</code> openFDA labels &middot; <code>29</code> medchem &middot; <code>32</code> HDT &middot; <code>268</code> papers</td><td><code>PRJEB49023</code> infected mouse tissue (<code>35,506</code> host transcripts, <code>604</code> Reactome) + <code>5,670</code> UniProt biochemistry profiles</td></tr>
   </tbody>
 </table>
 
 <div class="arch-svg-fig">
-  <svg viewBox="0 0 920 175" width="100%" role="img" aria-label="BPS Transcriptome Atlas v1.4.0 end-to-end architecture">
+  <svg viewBox="0 0 920 175" width="100%" role="img" aria-label="BPS Transcriptome Atlas v1.5.0 end-to-end architecture">
     <defs>
       <marker id="m-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
         <path d="M 0 1 L 10 5 L 0 9 z" fill="#00709b"/>
@@ -95,7 +95,7 @@ SECTIONS = [
     <text x="788" y="114" font-size="11" fill="#334155">3Dmol + KaTeX + ORA</text>
     <text x="788" y="136" font-size="10.5" font-family="monospace" fill="#00709b">/api/v1/genes/*.json</text>
   </svg>
-  <div class="arch-svg-cap"><strong>Figure 1.</strong> Five-stage computational architecture of <strong>BPS Transcriptome Atlas (v1.4.0)</strong> connecting auto-stranded pathogen/dual RNA-seq quantification to systems network prioritization, 3D human off-target counter-screening, scaffold-split QSAR, and zero-server client-side analytics.</div>
+  <div class="arch-svg-cap"><strong>Figure 1.</strong> Five-stage computational architecture of <strong>BPS Transcriptome Atlas (v1.5.0)</strong> connecting auto-stranded pathogen/dual RNA-seq quantification to systems network prioritization, 3D human off-target counter-screening, scaffold-split QSAR, and zero-server client-side analytics.</div>
 </div>
 
 <div class="arch-box arch-warning">
@@ -220,18 +220,19 @@ python3 -m http.server 8080 --directory site</code></pre>""",
     </tr>
   </thead>
   <tbody>
-    <tr><td><a href="api/v1/index.json"><code>api/v1/index.json</code></a></td><td>JSON</td><td>Release metadata (<code>v1.4.0</code>), global counts, endpoint directory, and all 86 SQLite table schemas</td></tr>
+    <tr><td><a href="api/v1/index.json"><code>api/v1/index.json</code></a></td><td>JSON</td><td>Release metadata (<code>v1.5.0</code>), global counts, endpoint directory, and all 88 SQLite table schemas</td></tr>
     <tr><td><a href="api/v1/genes_compact.json"><code>api/v1/genes_compact.json</code></a></td><td>JSON</td><td>Columnar master catalogue of all <code>6,425</code> K96243 genes (locus, legacy tag, symbol, coordinates, priority, essentiality, flags)</td></tr>
-    <tr><td><code>api/v1/genes/{BPS_RSxxxxx}.json</code></td><td>JSON</td><td><strong>Per-gene static REST endpoint for all 6,425 genes</strong> (e.g., <a href="api/v1/genes/BPS_RS26365.json"><code>api/v1/genes/BPS_RS26365.json</code></a>): 6-condition TPM, <i>B. mallei</i> CPM, 6-contrast DESeq2, operon/island/orthology, protein features, predicted function, GO/KEGG, variants, PDB/SiteMap/MM-GBSA/STRING</td></tr>
+    <tr><td><code>api/v1/genes/{BPS_RSxxxxx}.json</code></td><td>JSON</td><td><strong>Per-gene static REST endpoint for all 6,425 genes</strong> (e.g., <a href="api/v1/genes/BPS_RS26365.json"><code>api/v1/genes/BPS_RS26365.json</code></a>): 6-condition TPM, <i>B. mallei</i> CPM, 6-contrast DESeq2, UniProt biochemistry &amp; molecule processing, curated PubMed PMIDs, operon/island/orthology, variants, PDB/SiteMap/MM-GBSA/STRING</td></tr>
     <tr><td><a href="api/v1/atlas_umap.json"><code>api/v1/atlas_umap.json</code></a></td><td>JSON</td><td>212 Sample UMAP/PCA coordinates + QC + 6-axis adaptive scores + 18 BioProject methodologies + 3,000 Gene UMAP + 12 functional clusters</td></tr>
-    <tr><td><a href="api/v1/de_contrasts.json"><code>api/v1/de_contrasts.json</code></a></td><td>JSON</td><td>Full 6-contrast DESeq2 statistics (<code>log2FC</code>, <code>padj</code>, <code>baseMean</code>) across all <code>6,375</code> quantified genes</td></tr>
-    <tr><td><a href="api/v1/enrichment_gsea.json"><code>api/v1/enrichment_gsea.json</code></a></td><td>JSON</td><td><code>2,904</code> GSEA results with leading-edge loci, <code>714</code> ssGSEA condition scores, <code>30</code> adaptive-axis tests, and module GO/KEGG ORA</td></tr>
+    <tr><td><a href="api/v1/de_contrasts.json"><code>api/v1/de_contrasts.json</code></a></td><td>JSON</td><td>Full 6-contrast DESeq2 statistics (<code>log2FC</code>, <code>padj</code>, per-contrast <code>baseMean</code>) across all <code>6,375</code> quantified genes</td></tr>
+    <tr><td><a href="api/v1/enrichment_gsea.json"><code>api/v1/enrichment_gsea.json</code></a></td><td>JSON</td><td><code>2,904</code> GSEA results with leading-edge loci, <code>714</code> ssGSEA condition scores, <code>30</code> adaptive-axis tests, and unbiased BH-FDR module GO/KEGG ORA</td></tr>
     <tr><td><a href="api/v1/networks_operons.json"><code>api/v1/networks_operons.json</code></a></td><td>JSON</td><td>Co-expression hub edges, TF regulatory edges, <code>2,052</code> STRING PPI edges, <code>38</code> module summaries, and <code>145</code> genomic islands</td></tr>
     <tr><td><a href="api/v1/amr_variants.json"><code>api/v1/amr_variants.json</code></a></td><td>JSON</td><td><code>108</code> AMR-host dual-role profiles, <code>18</code> curated resistance mutations, <code>4</code> AMRFinderPlus hits, and <code>2,558</code> coding variants</td></tr>
     <tr><td><a href="api/v1/selectivity_mmgbsa.json"><code>api/v1/selectivity_mmgbsa.json</code></a></td><td>JSON</td><td><code>115</code> Prime MM-GBSA &amp; human <code>ATP5F1B</code> selectivity evaluations + <code>18</code> SiteMap pockets + <code>92</code> Glide SP poses + <code>333</code> RCSB PDBs</td></tr>
-    <tr><td><a href="api/v1/qsar_sali.json"><code>api/v1/qsar_sali.json</code></a></td><td>JSON</td><td><code>40</code> QSAR benchmarks, <code>40</code> Tukey HSD tiers, <code>732</code> OOF/scaffold predictions, <code>673</code> SALI cliffs, <code>262</code> MMPA pairs, and ChEMBL bioactivities</td></tr>
-    <tr><td><a href="api/v1/clinical_drugs.json"><code>api/v1/clinical_drugs.json</code></a></td><td>JSON</td><td><code>13</code> ClinicalTrials.gov records, <code>29</code> RDKit CNS MPO / eNTRY profiles, <code>22</code> QikProp 3D ADMET records, <code>27</code> FDA monographs, and <code>31</code> ChEMBL warnings</td></tr>
-    <tr><td><a href="api/v1/host_hdt_lit.json"><code>api/v1/host_hdt_lit.json</code></a></td><td>JSON</td><td>Dual-RNA-seq top host/immune genes, <code>32</code> Open Targets / HPA HDT targets, <code>60</code> Reactome pathways, and <code>90</code> Europe PMC papers</td></tr>
+    <tr><td><a href="api/v1/qsar_sali.json"><code>api/v1/qsar_sali.json</code></a></td><td>JSON</td><td><code>40</code> QSAR benchmarks, <code>40</code> Tukey HSD tiers, <code>732</code> OOF/scaffold predictions, all <code>673</code> SALI cliffs, all <code>262</code> MMPA pairs, and ChEMBL bioactivities</td></tr>
+    <tr><td><a href="api/v1/clinical_drugs.json"><code>api/v1/clinical_drugs.json</code></a></td><td>JSON</td><td><code>23</code> ClinicalTrials.gov records, <code>23</code> openFDA SPL labels, <code>29</code> RDKit CNS MPO / eNTRY profiles, <code>22</code> QikProp 3D ADMET records, and ChEMBL warnings</td></tr>
+    <tr><td><a href="api/v1/openfda_labels.json"><code>api/v1/openfda_labels.json</code></a></td><td>JSON</td><td><code>23</code> official US FDA SPL drug labels (NDA/ANDA/BLA, Boxed Warnings, Indications, Microbiology, Top 5 FAERS adverse events, DailyMed links)</td></tr>
+    <tr><td><a href="api/v1/host_hdt_lit.json"><code>api/v1/host_hdt_lit.json</code></a></td><td>JSON</td><td>Dual-RNA-seq top host/immune genes, <code>32</code> Open Targets / HPA HDT targets, <code>60</code> Reactome pathways, and <code>268</code> verified PubMed / Europe PMC papers</td></tr>
     <tr><td><a href="api/v1/BPS_Transcriptome_Atlas_gene_sets.gmt"><code>api/v1/BPS_Transcriptome_Atlas_gene_sets.gmt</code></a></td><td>GMT</td><td>Standard GSEA / Enrichr gene-set library covering in-host, TraDIS essential, Scorecard, CARD AMR, VFDB virulence, T3SS/T6SS, and modules</td></tr>
   </tbody>
 </table>
@@ -290,8 +291,8 @@ def build_manual_html() -> str:
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>BPS Transcriptome Atlas (v1.4.0) — Technical Manual &amp; Mathematical Specification</title>
-<meta name="description" content="Comprehensive technical manual, KaTeX mathematical specification (Equations F1-F18), multi-modal denominators, and static REST JSON API v1 reference for BPS Transcriptome Atlas v1.4.0.">
+<title>BPS Transcriptome Atlas (v1.5.0) — Technical Manual &amp; Mathematical Specification</title>
+<meta name="description" content="Comprehensive technical manual, KaTeX mathematical specification (Equations F1-F18), multi-modal denominators, and static REST JSON API v1 reference for BPS Transcriptome Atlas v1.5.0.">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23111315'/%3E%3Ccircle cx='11.5' cy='16' r='5' fill='%23009f4d'/%3E%3Ccircle cx='20.5' cy='16' r='5' fill='%2300709b'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="vendor/katex/katex.min.css">
 <script src="vendor/katex/katex.min.js"></script>
@@ -610,7 +611,7 @@ def build_manual_html() -> str:
   <div class="arch-navbar-inner">
     <a class="arch-brand" href="index.html">
       <span>BPS Transcriptome Atlas</span>
-      <span class="arch-brand-badge">v1.4.0 Manual</span>
+      <span class="arch-brand-badge">v1.5.0 Manual</span>
     </a>
     <nav class="arch-navlinks" aria-label="Manual navigation">
       <a href="index.html">&larr; Interactive Workbench</a>
@@ -626,7 +627,7 @@ def build_manual_html() -> str:
 <main class="wiki-wrap">
   <article class="wiki-sheet">
     <div class="wiki-title-row">
-      <h1>BPS Transcriptome Atlas (v1.4.0): Technical &amp; Mathematical Manual</h1>
+      <h1>BPS Transcriptome Atlas (v1.5.0): Technical &amp; Mathematical Manual</h1>
       <button class="wiki-print-btn" onclick="window.print()">Print / Save PDF</button>
     </div>
 
@@ -646,7 +647,7 @@ def build_manual_html() -> str:
       </ul>
     </aside>
 
-    <p>Authoritative technical manual and mathematical specification for the <strong>BPS Transcriptome Atlas (<code>v1.4.0</code>)</strong> web workbench, 86-table SQLite database, Schrödinger 3D selectivity counter-screen, scaffold-split ChEMBL QSAR/MMPA suite, and static <code>/api/v1/</code> JSON endpoints.</p>
+    <p>Authoritative technical manual and mathematical specification for the <strong>BPS Transcriptome Atlas (<code>v1.5.0</code>)</strong> web workbench, 86-table SQLite database, Schrödinger 3D selectivity counter-screen, scaffold-split ChEMBL QSAR/MMPA suite, and static <code>/api/v1/</code> JSON endpoints.</p>
 
     <nav class="arch-toc" aria-label="Table of contents">
       <div class="arch-toc-title">Contents</div>
@@ -658,7 +659,7 @@ def build_manual_html() -> str:
     {sections_joined}
 
     <footer class="wiki-footer">
-      <span><strong>BPS Transcriptome Atlas (v1.4.0)</strong> &middot; <i>Burkholderia pseudomallei</i> K96243 &middot; Code: <code>MIT</code> &middot; Data: <code>CC BY 4.0</code></span>
+      <span><strong>BPS Transcriptome Atlas (v1.5.0)</strong> &middot; <i>Burkholderia pseudomallei</i> K96243 &middot; Code: <code>MIT</code> &middot; Data: <code>CC BY 4.0</code></span>
       <span>Repository: <a href="https://github.com/siddugayam/BPS_Transcriptome_Atlas" target="_blank" rel="noopener">github.com/siddugayam/BPS_Transcriptome_Atlas</a></span>
     </footer>
   </article>

@@ -11,7 +11,7 @@ PORTAL_BODY_HTML = r"""
     <a class="brand" href="#tab=explorer" onclick="switchTab('tab-explorer', document.getElementById('btn-tab-explorer')); return false;">
       <span class="brand-dot"></span>
       <span>BPS Transcriptome Atlas</span>
-      <span class="ver-pill">v1.4.0</span>
+      <span class="ver-pill">v1.5.0</span>
     </a>
 
     <nav class="nav-tabs" aria-label="Atlas sections">
@@ -79,7 +79,9 @@ PORTAL_BODY_HTML = r"""
       <span data-term="kpi_mmgbsa"><strong id="kpi-n-mmgbsa">115</strong> MM-GBSA poses</span>
       <span data-term="kpi_qsar"><strong id="kpi-n-qsar">183</strong> ChEMBL QSAR cmpds</span>
       <span data-term="kpi_pdb"><strong id="kpi-n-pdb">333</strong> RCSB PDBs</span>
-      <span data-term="kpi_clinical"><strong id="kpi-n-trials">13</strong> clinical trials</span>
+      <span data-term="kpi_clinical"><strong id="kpi-n-trials">23</strong> clinical trials</span>
+      <span><strong id="kpi-n-fda">23</strong> FDA drug labels</span>
+      <span><strong id="kpi-n-lit">268</strong> PubMed papers</span>
       <span><strong>32</strong> HDT targets</span>
     </div>
 
@@ -320,8 +322,9 @@ PORTAL_BODY_HTML = r"""
             <input type="search" class="ctrl-input" id="cat-search" placeholder="Filter 6,425 genes by locus, legacy BPSL/BPSS, symbol, product, EC, UniProt, PDB..." style="flex:1;min-width:260px;" oninput="renderFullGeneCatalogue()">
             <select id="cat-filter" onchange="renderFullGeneCatalogue()">
               <option value="ALL">All 6,425 loci</option>
-              <option value="Top">Scorecard: Top (&ge;65)</option>
-              <option value="Strong">Scorecard: Strong (50&ndash;64.9)</option>
+              <option value="Top">Scorecard: Top (&gt;65.0)</option>
+              <option value="Strong">Scorecard: Strong (45.1&ndash;65.0)</option>
+              <option value="Moderate">Scorecard: Moderate (25.1&ndash;45.0)</option>
               <option value="ESS">TraDIS Essential (501)</option>
               <option value="VIR">VFDB Virulence</option>
               <option value="AMR">CARD AMR (104)</option>
@@ -393,7 +396,9 @@ PORTAL_BODY_HTML = r"""
                   <option value="Secretion">Adaptive Axis: Secretion</option>
                   <option value="Stress">Adaptive Axis: Stress</option>
                   <option value="Transport">Adaptive Axis: Transport</option>
+                  <option value="Membrane">Adaptive Axis: Membrane</option>
                   <option value="Motility">Adaptive Axis: Motility</option>
+                  <option value="Regulation">Adaptive Axis: Regulation</option>
                 </select>
               </label>
               <label>Gene Overlay:
@@ -1087,10 +1092,10 @@ PORTAL_BODY_HTML = r"""
           <div class="card-head">
             <div>
               <h2>Sensitivity-Tunable Integrated Target Scorecard (All 6,425 K96243 Genes)</h2>
-              <div class="meta-note">Inspect default frozen v1.4.0 Priority scores (Eq. F10) or adjust multi-evidence multipliers to test target-ranking robustness</div>
+              <div class="meta-note">Inspect default frozen v1.5.0 Priority scores (Eq. F10) or adjust multi-evidence multipliers to test target-ranking robustness</div>
             </div>
             <div style="display:flex;gap:7px;">
-              <button class="btn-subtle" onclick="resetScorecardWeights()">Reset Frozen v1.4.0 Weights</button>
+              <button class="btn-subtle" onclick="resetScorecardWeights()">Reset Frozen v1.5.0 Weights</button>
               <button class="btn-subtle" onclick="exportScorecardCSV()">Export Ranked CSV</button>
             </div>
           </div>
@@ -1162,8 +1167,8 @@ PORTAL_BODY_HTML = r"""
             </div>
             <div id="cliff-2d-pair-view"></div>
             <div class="seg-group" style="margin-bottom:10px;">
-              <button class="seg-btn active" id="btn-sali-mode" onclick="setCliffTableMode('sali',this)">Top SALI Cliffs (120)</button>
-              <button class="seg-btn" id="btn-mmpa-mode" onclick="setCliffTableMode('mmpa',this)">Hussain-Rea MMPA Pairs (120)</button>
+              <button class="seg-btn active" id="btn-sali-mode" onclick="setCliffTableMode('sali',this)">SALI Activity Cliffs (673)</button>
+              <button class="seg-btn" id="btn-mmpa-mode" onclick="setCliffTableMode('mmpa',this)">Hussain-Rea MMPA Pairs (262)</button>
               <button class="seg-btn" id="btn-chembl-mode" onclick="setCliffTableMode('chembl',this)">ChEMBL Bioactivities (847)</button>
             </div>
             <div class="table-wrap" style="max-height:290px;" id="cliff-table-container"></div>
@@ -1212,8 +1217,8 @@ PORTAL_BODY_HTML = r"""
     <section id="tab-clinical" class="panel">
       <div class="view-bar">
         <div class="seg-group">
-          <button class="seg-btn active" id="seg-clin-drugs" onclick="switchSub('clin-sub','clin-drugs',this); renderClinicalMedchem();">2D RDKit Drug Gallery, CNS MPO &amp; QikProp ADMET</button>
-          <button class="seg-btn" id="seg-clin-trials" onclick="switchSub('clin-sub','clin-trials',this); renderTrialsAndLit();">ClinicalTrials.gov (13) &amp; Literature (90)</button>
+          <button class="seg-btn active" id="seg-clin-drugs" onclick="switchSub('clin-sub','clin-drugs',this); renderClinicalMedchem();">2D RDKit Drug Gallery, openFDA SPL &amp; CNS MPO</button>
+          <button class="seg-btn" id="seg-clin-trials" onclick="switchSub('clin-sub','clin-trials',this); renderTrialsAndLit();">ClinicalTrials.gov (23), openFDA (23) &amp; PubMed (268)</button>
           <button class="seg-btn" id="seg-clin-host" onclick="switchSub('clin-sub','clin-host',this); renderHostHdtView();">Dual-RNA-seq Host &amp; HDT (32)</button>
           <button class="seg-btn" id="seg-clin-batch" onclick="switchSub('clin-sub','clin-batch',this); runBatchTriageAndOra();">Batch Signature Triage &amp; Exact ORA</button>
         </div>
@@ -1261,6 +1266,7 @@ PORTAL_BODY_HTML = r"""
             </div>
             <div class="seg-group">
               <button class="seg-btn active" id="btn-clin-mat-mpo" onclick="renderClinMatrixMode('mpo',this)">29-Compound CNS MPO &amp; QikProp Table</button>
+              <button class="seg-btn" id="btn-clin-mat-fda" onclick="renderClinMatrixMode('fda',this)">Official openFDA SPL Labels &amp; FAERS (23)</button>
               <button class="seg-btn" id="btn-clin-mat-mic" onclick="renderClinMatrixMode('mic',this)">ChEMBL Whole-Cell MICs (220)</button>
             </div>
           </div>
@@ -1272,16 +1278,16 @@ PORTAL_BODY_HTML = r"""
         <div class="card">
           <div class="card-head">
             <div>
-              <h2>ClinicalTrials.gov Registered Melioidosis Studies (13 Trials &middot; 29,899 Total Participants)</h2>
-              <div class="meta-note">Interventional and observational clinical studies cross-referenced to Atlas eradication and intensive-phase drugs</div>
+              <h2>ClinicalTrials.gov Registered Melioidosis, ARV-1801 &amp; <i>Burkholderia</i> Studies (23 Trials)</h2>
+              <div class="meta-note">Interventional, Phase 2/3/4, diagnostic, and observational clinical studies via ClinicalTrials.gov API v2 cross-referenced to Atlas therapeutics</div>
             </div>
           </div>
           <div class="table-wrap" style="max-height:310px;">
             <table id="trials-table">
               <thead>
                 <tr>
-                  <th>NCT ID</th><th>Phase</th><th>Status</th>
-                  <th class="sortable" onclick="sortTableBy('trials-table',3,'num')">Enrollment</th>
+                  <th>NCT ID</th><th>Scope</th><th>Phase</th><th>Status</th>
+                  <th class="sortable" onclick="sortTableBy('trials-table',4,'num')">Enrollment</th>
                   <th>Countries</th><th>Matched Atlas Drugs</th><th>Title &amp; Primary Outcome</th>
                 </tr>
               </thead>
@@ -1293,21 +1299,48 @@ PORTAL_BODY_HTML = r"""
         <div class="card">
           <div class="card-head">
             <div>
-              <h2>Curated Open-Access Translational Literature (90 Europe PMC / PubMed Studies)</h2>
-              <div class="meta-note">Clinical trials, transcriptomics, structural pharmacology, and host immunity</div>
+              <h2>Official US FDA SPL Drug Labels &amp; FAERS Pharmacovigilance Profiles (23 Drugs &middot; openFDA)</h2>
+              <div class="meta-note">Verified NDA/ANDA/BLA regulatory labels, Boxed Warnings, Indications, Mechanism/Microbiology, Top 5 FAERS MedDRA events, and direct DailyMed SPL links</div>
+            </div>
+            <input type="search" class="ctrl-input" id="fda-lbl-q" placeholder="Filter 23 FDA drug labels (e.g. ceftazidime, boxed, avycaz, anakinra)..." style="min-width:260px;" oninput="renderTrialsAndLit()">
+          </div>
+          <div class="table-wrap" style="max-height:320px;">
+            <table id="openfda-table">
+              <thead>
+                <tr>
+                  <th class="sortable" onclick="sortTableBy('openfda-table',0,'str')">Drug / Brands</th>
+                  <th>Atlas Role</th>
+                  <th>NDA / Route</th>
+                  <th>Boxed Warning</th>
+                  <th>FDA Indications &amp; Microbiology Summary</th>
+                  <th>Top FAERS Adverse Events</th>
+                  <th>DailyMed</th>
+                </tr>
+              </thead>
+              <tbody id="openfda-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Curated Peer-Reviewed Bibliography with Direct PubMed Links (268 PubMed &amp; Europe PMC Studies)</h2>
+              <div class="meta-note">Clinical trials, K96243 transcriptomics, TraDIS essentiality, structural enzymology, efflux/cell-wall pharmacology, and host immunity</div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <select id="lit-cat-sel" onchange="renderTrialsAndLit()"><option value="ALL">All categories</option></select>
-              <input type="search" class="ctrl-input" id="lit-q" placeholder="Filter title, author, drug, gene..." oninput="renderTrialsAndLit()">
+              <input type="search" class="ctrl-input" id="lit-q" placeholder="Filter title, author, PMID, drug, gene..." oninput="renderTrialsAndLit()">
             </div>
           </div>
-          <div class="table-wrap" style="max-height:360px;">
+          <div class="table-wrap" style="max-height:380px;">
             <table id="lit-table">
               <thead>
                 <tr>
                   <th class="sortable" onclick="sortTableBy('lit-table',0,'num')">Year</th>
-                  <th class="sortable" onclick="sortTableBy('lit-table',1,'num')">Citations</th>
-                  <th>Category</th><th>First Author &amp; Journal</th><th>Title</th>
+                  <th>PubMed / DOI</th>
+                  <th class="sortable" onclick="sortTableBy('lit-table',2,'num')">Citations</th>
+                  <th>Category</th><th>First Author &amp; Journal</th><th>Title &amp; Matched Entities</th>
                 </tr>
               </thead>
               <tbody id="lit-tbody"></tbody>
@@ -1442,7 +1475,7 @@ PORTAL_BODY_HTML = r"""
         <div class="seg-group">
           <button class="seg-btn active" id="seg-doc-eq" onclick="switchSub('doc-sub','doc-eq',this); renderFormulaGallery();">KaTeX Mathematical Specification (F1&ndash;F18)</button>
           <button class="seg-btn" id="seg-doc-sql" onclick="switchSub('doc-sub','doc-sql',this); runClientSqlQuery();">In-Browser SQL / Table Query Console</button>
-          <button class="seg-btn" id="seg-doc-api" onclick="switchSub('doc-sub','doc-api',this); renderApiAndTables();">86-Table Catalogue &amp; Static REST API (api/v1/)</button>
+          <button class="seg-btn" id="seg-doc-api" onclick="switchSub('doc-sub','doc-api',this); renderApiAndTables();">88-Table Catalogue &amp; Static REST API (api/v1/)</button>
         </div>
         <button class="guide-btn" onclick="openGuideDrawer('docs')">&#9432; How this works</button>
       </div>
@@ -1470,7 +1503,8 @@ PORTAL_BODY_HTML = r"""
               <option value="SELECT compound, category, MW, cLogP, TPSA, CNS_MPO, QED, gram_neg_entry_favorable FROM medchem_descriptors WHERE CNS_MPO >= 3.5 ORDER BY CNS_MPO DESC LIMIT 30">Preset 3: Neuro-melioidosis BBB-favorable compounds (CNS MPO &ge; 3.5)</option>
               <option value="SELECT Gene_Cluster, n_genes, label, top_kegg FROM atlas_gene_clusters ORDER BY n_genes DESC LIMIT 12">Preset 4: All 12 Gene Co-Expression UMAP functional clusters</option>
               <option value="SELECT drug, gene, locus_tag, change, mechanism_type, effect, pmid FROM resistance_mutations ORDER BY drug ASC LIMIT 25">Preset 5: Curated PubMed-verified clinical AMR resistance mutations</option>
-              <option value="SELECT table_name, n_rows, n_cols, description FROM _tables ORDER BY n_rows DESC LIMIT 90">Preset 6: Full 86-table SQLite database registry sorted by row count</option>
+              <option value="SELECT compound, drug_role, application_number, route, has_boxed_warning, faers_top5_reactions, dailymed_url FROM openfda_drug_labels ORDER BY has_boxed_warning DESC LIMIT 25">Preset 6: Official US FDA SPL drug labels, NDA/ANDA numbers &amp; top FAERS reactions</option>
+              <option value="SELECT table_name, n_rows, n_cols, description FROM _tables ORDER BY n_rows DESC LIMIT 95">Preset 7: Full 88-table SQLite database registry sorted by row count</option>
             </select>
           </div>
           <textarea id="sql-query-box" class="batch-area" style="min-height:74px;">SELECT Gene, Symbol, Product, Target_Priority, Target_Tier, host_log2FC, essential FROM genes WHERE host_log2FC > 3 AND essential = 1 ORDER BY Target_Priority DESC LIMIT 25</textarea>
@@ -1504,10 +1538,10 @@ python3 examples/bps_atlas_client.py https://siddugayam.github.io/BPS_Transcript
           <div class="card">
             <div class="card-head">
               <div>
-                <h2>SQLite Master Schema Registry (86 Registered Tables + 3 Views)</h2>
-                <div class="meta-note">Full <code>190 MB</code> SQLite database and <code>315 MB</code> CSV/Parquet mirrors available in the Release Drive</div>
+                <h2>SQLite Master Schema Registry (88 Registered Tables + 2 Views)</h2>
+                <div class="meta-note">Full <code>190 MB</code> SQLite database and <code>320 MB</code> CSV/Parquet mirrors available in the Release Drive</div>
               </div>
-              <input type="search" class="ctrl-input" id="schema-q" placeholder="Filter 86 tables..." oninput="renderApiAndTables()">
+              <input type="search" class="ctrl-input" id="schema-q" placeholder="Filter 88 tables..." oninput="renderApiAndTables()">
             </div>
             <div class="table-wrap" style="max-height:430px;">
               <table id="schema-reg-table">
@@ -1535,9 +1569,9 @@ python3 examples/bps_atlas_client.py https://siddugayam.github.io/BPS_Transcript
   <div class="wrap">
     <div class="grid-2">
       <div>
-        <h2 style="margin:0 0 8px;font-size:1.08rem;">About BPS Transcriptome Atlas (v1.4.0)</h2>
+        <h2 style="margin:0 0 8px;font-size:1.08rem;">About BPS Transcriptome Atlas (v1.5.0)</h2>
         <p style="margin:0 0 10px;color:var(--ink-2);max-width:72ch;">
-          <strong>BPS Transcriptome Atlas</strong> unifies <strong>212 public RNA-seq libraries</strong> across <strong>18 SRA/ENA BioProjects</strong> for <em>Burkholderia pseudomallei</em> K96243 with experimental TraDIS essentiality (Moule et al. 2014, <code>PMC3950516</code>), multi-layer co-expression / TF / STRING interactomes, 333 experimental RCSB PDB structures, Schrödinger 2026-3 <code>SiteMap</code> &amp; <code>Prime MM-GBSA</code> human mitochondrial <code>ATP5F1B</code> selectivity counter-screening, Bemis-Murcko scaffold-split ChEMBL QSAR / SALI activity cliffs, neuro-melioidosis <code>CNS MPO</code> pharmacology, and dual-RNA-seq Host-Directed Therapy candidates.
+          <strong>BPS Transcriptome Atlas</strong> unifies <strong>212 public RNA-seq libraries</strong> across <strong>18 SRA/ENA BioProjects</strong> for <em>Burkholderia pseudomallei</em> K96243 with UniProtKB enzymatic biochemistry &amp; molecule processing (<code>5,670</code> proteins), experimental TraDIS essentiality (Moule et al. 2014, <code>PMC3950516</code>), multi-layer co-expression / TF / STRING interactomes, 333 experimental RCSB PDB structures, Schrödinger 2026-3 <code>SiteMap</code> &amp; <code>Prime MM-GBSA</code> human mitochondrial <code>ATP5F1B</code> selectivity counter-screening, Bemis-Murcko scaffold-split ChEMBL QSAR / SALI activity cliffs, official US FDA SPL drug labels (<code>openFDA</code>), ClinicalTrials.gov v2 studies, PubMed cross-links, and dual-RNA-seq Host-Directed Therapy candidates.
         </p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <a class="btn-subtle" href="manual.html">Technical &amp; KaTeX Manual</a>
@@ -1547,10 +1581,10 @@ python3 examples/bps_atlas_client.py https://siddugayam.github.io/BPS_Transcript
       </div>
       <div>
         <div style="font-weight:650;margin-bottom:6px;font-size:0.86rem;">BibTeX Citation (Cite Atlas + Underlying BioProjects)</div>
-        <div class="code-box" style="font-size:0.71rem;">@dataset{bps_transcriptome_atlas_v140,
-  title   = {BPS Transcriptome Atlas (v1.4.0): Burkholderia pseudomallei K96243
-             Transcriptome, 3D ATP5F1B Selectivity, Scaffold-Split QSAR &amp; HDT Portal},
-  version = {1.4.0},
+        <div class="code-box" style="font-size:0.71rem;">@dataset{bps_transcriptome_atlas_v150,
+  title   = {BPS Transcriptome Atlas (v1.5.0): Burkholderia pseudomallei K96243
+             Transcriptome, Biochemistry, 3D ATP5F1B Selectivity, QSAR, openFDA &amp; HDT Portal},
+  version = {1.5.0},
   year    = {2026},
   url     = {https://siddugayam.github.io/BPS_Transcriptome_Atlas/}
 }</div>
@@ -1561,7 +1595,7 @@ python3 examples/bps_atlas_client.py https://siddugayam.github.io/BPS_Transcript
 
 <footer>
   <div class="wrap" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;">
-    <span><strong>BPS Transcriptome Atlas v1.4.0</strong> &middot; <em>Burkholderia pseudomallei</em> K96243 &middot; Code: MIT / Data: CC BY 4.0</span>
+    <span><strong>BPS Transcriptome Atlas v1.5.0</strong> &middot; <em>Burkholderia pseudomallei</em> K96243 &middot; Code: MIT / Data: CC BY 4.0</span>
     <span>Zero-server static architecture &middot; Bundled local <code>3Dmol.js</code>, <code>KaTeX</code> &amp; <code>RDKit 2D SVGs</code></span>
   </div>
 </footer>

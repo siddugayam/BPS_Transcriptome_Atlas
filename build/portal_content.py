@@ -60,11 +60,11 @@ FORMULA_CARDS = [
         "id": "F5",
         "cat": "Network Biology",
         "title": "Spearman Rank Co-Expression & TF Regulatory Network Wiring",
-        "latex": r"\rho(g_a, g_b) = 1 - \frac{6 \sum_{s \in \mathcal{S}_{AB}} d_{s}^2}{n(n^2 - 1)}, \qquad |\rho| \ge 0.85 \implies (g_a, g_b) \in E_{\text{coexpr}}",
-        "desc": "Constructs the 13,813-edge co-expression backbone across n = 201 Tier A/B samples (top 2,000 HVGs), complemented by 15,963 transcription-factor regulatory edges (|r| >= 0.75, p < 0.001) and 2,052 STRING (taxon 272560) physical/functional PPI edges.",
+        "latex": r"\rho(g_a, g_b) = \frac{\sum_{s \in \mathcal{S}_{AB}} (R_{a,s} - \bar{R}_a)(R_{b,s} - \bar{R}_b)}{\sqrt{\sum_{s \in \mathcal{S}_{AB}} (R_{a,s} - \bar{R}_a)^2 \sum_{s \in \mathcal{S}_{AB}} (R_{b,s} - \bar{R}_b)^2}}, \qquad |\rho| \ge 0.85 \implies (g_a, g_b) \in E_{\text{coexpr}}",
+        "desc": "Constructs the 13,813-edge co-expression backbone via tie-adjusted average-rank correlation across n = 201 Tier A/B samples (top 2,000 HVGs), complemented by 15,963 transcription-factor regulatory edges (|r| >= 0.75, p < 0.001) and 2,052 STRING (taxon 272560) physical/functional PPI edges.",
         "vars": [
             [r"\mathcal{S}_{AB}", "201 QC Tier A and Tier B runs (>= 20% bacterial gene assignment)"],
-            [r"d_s", "Rank difference of batch-corrected VST expression in sample s"],
+            [r"R_{a,s}", "Tie-adjusted average rank of batch-corrected VST expression for gene a in sample s"],
             [r"C_D(g)", "Normalized degree centrality identifying core adaptive hub bottlenecks"],
         ],
         "cite": ["Langfelder & Horvath, BMC Bioinformatics 2008", "https://pubmed.ncbi.nlm.nih.gov/19114008/"],
@@ -85,7 +85,7 @@ FORMULA_CARDS = [
         "id": "F7",
         "cat": "Pathway Activity",
         "title": "Rank-Permutation GSEA, Single-Sample ssGSEA & 6 Adaptive-State Axes",
-        "latex": r"\text{ES}(\mathcal{S}) = \max_{1 \le k \le G} \left[ \sum_{j \le k, g_j \in \mathcal{S}} \frac{|r_j|^p}{N_R} - \sum_{j \le k, g_j \notin \mathcal{S}} \frac{1}{G - |\mathcal{S}|} \right], \qquad \text{NES} = \frac{\text{ES}}{\mathbb{E}[\text{ES}_{\text{perm}}]}",
+        "latex": r"\Delta_k(\mathcal{S}) = \sum_{j \le k, g_j \in \mathcal{S}} \frac{|r_j|^p}{N_R} - \sum_{j \le k, g_j \notin \mathcal{S}} \frac{1}{G - |\mathcal{S}|}, \quad \text{ES}(\mathcal{S}) = \Delta_{k^\star}(\mathcal{S})\;\;(k^\star = \arg\max_k |\Delta_k|), \quad \text{NES} = \frac{\text{ES}}{\mathbb{E}\!\left[|\text{ES}_{\text{perm}}^{\text{same-sign}}|\right]}",
         "desc": "Evaluates 2,904 contrast-pathway pairs via 10,000 rank permutations (GO, KEGG, Modules, Custom sets), 714 per-condition ssGSEA activity profiles, and 6 per-sample adaptive-state VST axes (Transport, Secretion, Stress, Membrane, Motility, Regulation).",
         "vars": [
             [r"r_j", "Signed DESeq2 rank metric (log2FC) of gene j in contrast c"],
@@ -99,7 +99,7 @@ FORMULA_CARDS = [
         "cat": "Client-Side Enrichment",
         "title": "Exact One-Sided Hypergeometric Over-Representation Analysis (ORA)",
         "latex": r"p_{\text{ORA}}(X \ge k) = \sum_{i=k}^{\min(n, M)} \frac{\binom{M}{i} \binom{N - M}{n - i}}{\binom{N}{n}}, \qquad \text{FDR}_m = \min_{j \ge m} \!\left(1,\, \frac{p_{(j)} \cdot K}{j}\right)",
-        "desc": "Executed live in browser memory on any user-pasted or file-dropped gene signature against curated K96243 GMT gene sets (in-host programme, PMC3950516 essentiality, CARD AMR, VFDB virulence, T3SS/T6SS, co-expression modules, KEGG, and GO).",
+        "desc": "Executed live in browser memory on any user-pasted or file-dropped gene signature against curated K96243 GMT gene sets (in-host programme, PMC3950516 essentiality, CARD AMR, VFDB virulence, T3SS/T6SS, co-expression modules, UMAP gene clusters, and KEGG pathways).",
         "vars": [
             [r"N = 6{,}425", "Total K96243 reference genome background loci"],
             [r"M,\, n,\, k", "Gene-set size M, user query signature size n, and observed intersection k"],
@@ -122,13 +122,13 @@ FORMULA_CARDS = [
     {
         "id": "F10",
         "cat": "Target Prioritization",
-        "title": "Integrated Multi-Evidence Target Scorecard (0–100 Scale)",
-        "latex": r"S_{\text{target}}(g) = \text{clip}_{[0,100]}\!\left(w_{\text{host}} + w_{\text{cent}} + w_{\text{vir}} + w_{\text{cons}} + w_{\text{fam}} + w_{\text{3D}} + w_{\text{acc}} + 10\,\mathbb{I}_{\text{ess}} - 10\,\mathbb{I}_{\text{AMR}}\right)",
-        "desc": "Combines in-host transcriptional induction (host_log2FC), co-expression centrality, VFDB virulence, broad-spectrum pathogen conservation (>= 3 of 4 reference pathogens), validated druggable family, PDB/AlphaFold 3D coverage, surface accessibility, experimental K96243 essentiality (+10, Moule et al. 2014 PMC3950516), and intrinsic CARD AMR penalty (-10).",
+        "title": "Integrated Multi-Evidence Target Scorecard (Additive 9-Term Priority)",
+        "latex": r"S_{\text{target}}(g) = \max\!\left(0,\; 25\tilde{L}_{\text{host}} + 20\tilde{C}_D + 15\,\mathbb{I}_{\text{vir}} + 15\tilde{B}_{\text{cons}} + 10\,\mathbb{I}_{\text{fam}} + 8\,\mathbb{I}_{\text{3D}} + 7\,\mathbb{I}_{\text{acc}} + 10\,\mathbb{I}_{\text{ess}} - 10\,\mathbb{I}_{\text{AMR}}\right)",
+        "desc": "Combines normalized positive in-host transcriptional induction (host_log2FC), co-expression centrality, VFDB virulence, cross-pathogen conservation breadth (0–4 reference species; Broad_Spectrum >= 3/4), validated druggable family (301 loci), PDB/UniProt 3D coverage, surface/membrane accessibility, and experimental K96243 essentiality (+10, Moule et al. 2014 PMC3950516), minus intrinsic CARD AMR penalty (-10; positive weights sum to 110).",
         "vars": [
             [r"\mathbb{I}_{\text{ess}}", "1 if experimentally essential in B. pseudomallei K96243 TraDIS screen (501 mapped loci)"],
             [r"\mathbb{I}_{\text{AMR}}", "1 if CARD antimicrobial-resistance efflux or enzymatic determinant (104 loci)"],
-            [r"\text{Tier}", "Top (>= 65), Strong (50–64.9), Moderate (35–49.9), or Low (< 35)"],
+            [r"\text{Tier}", "Top (> 65.0), Strong (45.1–65.0), Moderate (25.1–45.0), or Low (<= 25.0)"],
         ],
         "cite": ["Moule et al., mBio 2014 (PMC3950516)", "https://pubmed.ncbi.nlm.nih.gov/24570371/"],
     },
@@ -284,18 +284,18 @@ TERM_GLOSSARY = {
     },
     "kpi_clinical": {
         "cat": "Clinical Translation",
-        "title": "13 Melioidosis Clinical Trials & 32 Host-Directed Targets",
-        "desc": "ClinicalTrials.gov studies (29,899 total participants), 29 RDKit CNS MPO / eNTRY profiles, 27 FDA pharmacology monographs, and 32 Open Targets / HPA host immune modulators from dual RNA-seq.",
+        "title": "23 ClinicalTrials.gov Studies, 23 openFDA SPL Labels & 32 Host-Directed Targets",
+        "desc": "ClinicalTrials.gov v2 melioidosis, ARV-1801, and Burkholderia studies, 23 official US FDA SPL drug labels + FAERS safety profiles, 29 RDKit CNS MPO / eNTRY profiles, 32 Open Targets / HPA host immune modulators, and 268 PubMed/Europe PMC studies.",
         "latex": r"\text{CNS MPO} \ge 4.0 \implies \text{BBB favorable}",
         "thresh": "Research and discovery reference only — never a substitute for clinical melioidosis guidelines",
         "cite": ["Dance, Clin. Microbiol. Rev. 2014", "https://pubmed.ncbi.nlm.nih.gov/24982320/"],
     },
     "target_priority": {
         "cat": "Scorecard Metric",
-        "title": "Target Priority Score (0–100)",
-        "desc": "Composite translational priority combining in-host induction, network centrality, virulence, cross-pathogen conservation, druggable family, 3D structure, accessibility, and TraDIS essentiality (+10) minus CARD AMR (-10).",
-        "latex": r"S_{\text{target}}(g) \in [0, 100]",
-        "thresh": "Top >= 65 · Strong 50–64.9 · Moderate 35–49.9 · Low < 35",
+        "title": "Target Priority Score (9-Component Additive Scale)",
+        "desc": "Composite translational priority combining in-host induction (25), network centrality (20), virulence (15), cross-pathogen conservation (15), druggable family (10), TraDIS essentiality (+10), 3D structure (8), and accessibility (7) minus CARD AMR (-10).",
+        "latex": r"S_{\text{target}}(g) \in [0, 110]",
+        "thresh": "Top > 65.0 · Strong 45.1–65.0 · Moderate 25.1–45.0 · Low <= 25.0",
         "cite": ["Eq. F10 — BPS Target Scorecard", "#tab=docs"],
     },
     "host_lfc": {
@@ -365,8 +365,8 @@ TERM_GLOSSARY = {
     "gsea_nes": {
         "cat": "Pathway Enrichment",
         "title": "Normalized Enrichment Score (NES)",
-        "desc": "Kolmogorov-Smirnov running-sum enrichment statistic normalized by the mean of same-sign scores across 10,000 gene-set rank permutations.",
-        "latex": r"\text{NES} = \frac{\text{ES}(\mathcal{S})}{\mathbb{E}[\text{ES}_{\text{perm}}(\mathcal{S})]}",
+        "desc": "Signed maximum Kolmogorov-Smirnov running-sum enrichment statistic divided by the mean magnitude of same-sign scores across 10,000 gene-set rank permutations.",
+        "latex": r"\text{NES} = \frac{\text{ES}(\mathcal{S})}{\mathbb{E}\!\left[|\text{ES}_{\text{perm}}^{\text{same-sign}}(\mathcal{S})|\right]}",
         "thresh": "FDR < 0.25 (canonical GSEA) or FDR < 0.05 (strict); leading edge = core driver genes",
         "cite": ["Subramanian et al., PNAS 2005", "https://pubmed.ncbi.nlm.nih.gov/16199517/"],
     },
@@ -381,8 +381,8 @@ TERM_GLOSSARY = {
     "string_ppi": {
         "cat": "Interactome",
         "title": "STRING Physical & Functional Combined Score",
-        "desc": "Integrated interaction confidence (0–1) for B. pseudomallei K96243 (NCBI Taxon 272560) combining experimental, curated database, genomic neighborhood, fusion, and co-occurrence channels.",
-        "latex": r"S_{\text{STRING}} = 1 - \prod_{c} \left(1 - \frac{S_c - \pi}{1 - \pi}\right)",
+        "desc": "Prior-corrected naive-Bayes interaction confidence (0–1, random prior pi = 0.041) for B. pseudomallei K96243 (NCBI Taxon 272560) combining experimental, database, neighborhood, fusion, and co-occurrence channels.",
+        "latex": r"S_{\text{STRING}} = 1 - (1 - \pi)\prod_{c} \left(1 - \frac{\max(0, S_c - \pi)}{1 - \pi}\right)",
         "thresh": ">= 0.90 highest confidence · >= 0.70 high confidence · >= 0.40 medium",
         "cite": ["Szklarczyk et al., Nucleic Acids Res. 2023", "https://pubmed.ncbi.nlm.nih.gov/36370105/"],
     },
@@ -456,16 +456,16 @@ SECTION_GUIDES = {
 </ul>""",
     },
     "clinical": {
-        "title": "2D RDKit Drug Gallery, CNS MPO, ClinicalTrials.gov, Dual-RNA-seq Host HDT & Batch ORA",
-        "body": """<p>Connect molecular properties to melioidosis clinical regimens, host-directed immunotherapy, and client-side cohort analysis:</p>
+        "title": "2D RDKit Drug Gallery, openFDA SPL, CNS MPO, ClinicalTrials.gov, Dual-RNA-seq Host HDT & Batch ORA",
+        "body": """<p>Connect molecular properties to melioidosis clinical regimens, official FDA labeling, host-directed immunotherapy, and client-side cohort analysis:</p>
 <ul>
-  <li><strong>2D RDKit Chemical Depictions &amp; Pharmacology:</strong> Browse vector 2D chemical structures, Pfizer <code>CNS MPO</code> blood-brain barrier desirability (for neuro-melioidosis), Gram-negative <code>eNTRY</code> porin accumulation flags, Schrödinger <code>QikProp</code> 3D ADMET, FDA clinical monographs, ChEMBL boxed warnings, and <code>13</code> ClinicalTrials.gov studies.</li>
-  <li><strong>Dual-RNA-seq Host Response &amp; HDT:</strong> Inspect top expressed mouse genes from infected tissue (<code>PRJEB49023</code>; descriptive infected-tissue profile without uninfected control), <code>604</code> human Reactome immune pathways, <code>32</code> Open Targets / HPA Host-Directed Therapy candidates, and <code>90</code> Europe PMC papers.</li>
+  <li><strong>2D RDKit Chemical Depictions &amp; openFDA Pharmacology:</strong> Browse vector 2D chemical structures, Pfizer <code>CNS MPO</code> blood-brain barrier desirability (for neuro-melioidosis), Gram-negative <code>eNTRY</code> porin accumulation flags, Schrödinger <code>QikProp</code> 3D ADMET, <code>23</code> official US FDA SPL drug labels (NDA/ANDA/BLA, Boxed Warnings, DailyMed SPL links, and FAERS top adverse events via openFDA), ChEMBL warnings, and <code>23</code> ClinicalTrials.gov studies.</li>
+  <li><strong>Dual-RNA-seq Host Response, HDT &amp; PubMed Literature:</strong> Inspect top expressed mouse genes from infected tissue (<code>PRJEB49023</code>; descriptive infected-tissue profile without uninfected control), <code>604</code> human Reactome immune pathways, <code>32</code> Open Targets / HPA Host-Directed Therapy candidates, and <code>268</code> verified PubMed / Europe PMC papers with direct PubMed links.</li>
   <li><strong>Client-Side Batch Signature Triage &amp; Exact ORA:</strong> Drag-and-drop or paste any gene list to score Target Priority, TraDIS essentiality, in-host induction, and exact hypergeometric <strong>Over-Representation Analysis (ORA)</strong> with Benjamini-Hochberg FDR locally in your browser, or export a reproducible <code>.ipynb</code> Jupyter notebook.</li>
 </ul>""",
     },
     "docs": {
         "title": "KaTeX Mathematical Specification (F1–F18), Client-Side Query Console & Static REST API",
-        "body": """<p>Every metric in <strong>BPS Transcriptome Atlas (v1.4.0)</strong> is specified mathematically with local <code>KaTeX</code> rendering (<code>F1&ndash;F18</code>), backed by the 86-table SQLite database (<code>database/bps_transcriptome.db</code>) and zero-server CORS-friendly JSON endpoints under <code>api/v1/</code> — including individual static JSON records for all <strong>6,425 K96243 genes</strong> (<code>api/v1/genes/{BPS_RSxxxxx}.json</code>).</p>""",
+        "body": """<p>Every metric in <strong>BPS Transcriptome Atlas (v1.5.0)</strong> is specified mathematically with local <code>KaTeX</code> rendering (<code>F1&ndash;F18</code>), backed by the 88-table SQLite database (<code>database/bps_transcriptome.db</code>) and zero-server CORS-friendly JSON endpoints under <code>api/v1/</code> — including individual static JSON records with UniProt biochemistry and curated PubMed PMIDs for all <strong>6,425 K96243 genes</strong> (<code>api/v1/genes/{BPS_RSxxxxx}.json</code>).</p>""",
     },
 }

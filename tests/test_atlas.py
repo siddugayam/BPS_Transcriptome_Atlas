@@ -36,7 +36,8 @@ for tbl, lo in [("samples", 212), ("studies", 18), ("genes", 6425), ("expression
                 ("schrodinger_mmgbsa_selectivity", 90), ("qsar_model_benchmarks", 30),
                 ("qsar_tukey_tiers", 30), ("qsar_predictions", 150),
                 ("mmpa_matched_pairs", 10), ("sali_activity_cliffs", 10),
-                ("_tables", 86)]:
+                ("gene_biochemistry_xrefs", 6425), ("openfda_drug_labels", 20),
+                ("_tables", 88)]:
     try:
         check(f"{tbl} populated (>={lo})", n(tbl) >= lo, f"got {n(tbl)}")
     except Exception as e:
@@ -60,6 +61,13 @@ check("AlphaFold URLs use UniProt (no broken WP_ URLs)",
       con.execute("SELECT COUNT(*) FROM alphafold_inventory WHERE AlphaFold_URL LIKE '%WP_%'").fetchone()[0] == 0)
 check("Experimental essential_genes (PMC3950516) >= 480",
       con.execute("SELECT COUNT(*) FROM essential_genes WHERE essential=1").fetchone()[0] >= 480)
+check("qsar_predictions has 0 NULL Compound_IDs",
+      con.execute("SELECT COUNT(*) FROM qsar_predictions WHERE Compound_ID IS NULL OR TRIM(Compound_ID)=''").fetchone()[0] == 0)
+check("drug_target_crossref covers all 6,425 genes incl. gyrA/rpoB/fabI/murA",
+      n("drug_target_crossref") == 6425 and
+      con.execute("SELECT COUNT(*) FROM drug_target_crossref WHERE Gene_Name_Final IN ('gyrA','gyrB','rpoB','fabI','murA') AND Druggable_Family IS NOT NULL").fetchone()[0] >= 5)
+check("module_activity_by_class covers all 38 co-expression modules",
+      len(con.execute("PRAGMA table_info('module_activity_by_class')").fetchall()) >= 39)
 con.close()
 
 print("== FastAPI REST endpoints ==")
@@ -85,6 +93,8 @@ try:
     check("API /literature >= 80 papers", api.literature(limit=100)["n"] >= 80)
     check("API /schrodinger/selectivity >= 90 rows", api.schrodinger_selectivity()["n"] >= 90)
     check("API /chembl/qsar >= 30 benchmarks", len(api.chembl_qsar()["benchmarks"]) >= 30)
+    check("API /drugs/openfda-labels >= 20 SPL labels", api.drugs_openfda_labels()["n"] >= 20)
+    check("API /genes/BPS_RS26365/biochemistry URLs & PMIDs", bool(api.gene_biochemistry("BPS_RS26365").get("PubMed_Search_URL")))
 except Exception as e:
     check("FastAPI module import/call", False, str(e))
 

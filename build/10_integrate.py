@@ -14,7 +14,7 @@ Run after 02 (DB), 07 (enrichment), 08 (homology), 09 (pathways).
 import os, re, sqlite3
 import pandas as pd
 
-PKG = os.path.join(os.getcwd(), "BPS_Transcriptome_Atlas")
+PKG = os.getcwd() if os.path.exists("database/bps_transcriptome.db") else os.path.join(os.getcwd(), "BPS_Transcriptome_Atlas")
 DATA = os.path.join(PKG, "data")
 DB = os.path.join(PKG, "database", "bps_transcriptome.db")
 con = sqlite3.connect(DB)
@@ -98,12 +98,14 @@ def classify_target(gene_name, product_final, product_orig, keywords):
             return fam, cls, drugs
     return None, None, None
 
-# base set = full prioritisation joined to enriched gene info
+# base set = full 6,425-gene catalogue joined to prioritization metrics so every canonical
+# druggable family (gyrA, gyrB, rpoB, fabI, murA, PBPs, ribosomal subunits, T3SS/T6SS) is classified
 dtp = pd.read_sql("SELECT * FROM drug_target_prioritization", con)
 ginfo = genes[["Gene", "Gene_Name_Final", "Product_Final", "Product", "UniProt_Keywords",
                "UniProt", "EC_Number", "Pfam", "InterPro", "ChEMBL", "DrugBank",
                "Ortholog_organisms", "Conservation_breadth", "Broad_Spectrum", "Is_AMR", "Is_Virulence"]]
-x = dtp.merge(ginfo, on="Gene", how="left")
+dtp_cols = [c for c in ["Gene", "Priority_Index", "Target_Tier"] if c in dtp.columns]
+x = ginfo.merge(dtp[dtp_cols], on="Gene", how="left")
 fam = x.apply(lambda r: classify_target(r.get("Gene_Name_Final"), r.get("Product_Final"),
                                         r.get("Product"), r.get("UniProt_Keywords")),
               axis=1, result_type="expand")
@@ -164,7 +166,9 @@ SELECT g.Gene, g.Gene_Name_Final AS Gene_Name, g.Product_Final AS Product, g.Uni
        COALESCE(c.Centrality, ts.Centrality) AS core_centrality,
        ts.Target_Priority,
        ts.Tier AS Target_Tier,
-       COALESCE(ed.Final_Target_Score, f.Final_Target_Score, ts.Target_Priority) AS Final_Target_Score,
+       COALESCE(ts.Target_Priority, f.Final_Target_Score, ed.Final_Target_Score) AS Final_Target_Score,
+       f.Final_Target_Score AS Bottleneck_Score,
+       ed.Final_Target_Score AS Docking_Score,
        x.Druggable_Family, x.Known_Drug_Class
 FROM genes g
 LEFT JOIN modules m                 ON g.Gene = m.Gene

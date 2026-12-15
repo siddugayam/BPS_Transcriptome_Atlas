@@ -147,6 +147,7 @@ if os.path.exists(cmp):
 GROUPS = {
  "differential_expression": [
     ("results", "deseq2_host_vs_nonhost.csv", True),
+    ("results", "deseq2_mouse_vs_pure.csv", True),
     ("results", "deseq2_host_vs_pure.csv", True),
     ("results", "deseq2_stress_vs_pure.csv", True),
     ("results", "deseq2_biofilm_vs_pure.csv", True),

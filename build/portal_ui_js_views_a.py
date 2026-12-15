@@ -135,6 +135,15 @@ function updatePublicCrossRefBar(g, det) {
     const c0 = String(det.crossref.ChEMBL).split(';')[0].trim();
     links.push(`<a class="xref-pill" href="https://www.ebi.ac.uk/chembl/target_report_card/${encodeURIComponent(c0)}/" target="_blank" rel="noopener">ChEMBL ${esc(c0)}</a>`);
   }
+  if (det.biochem && det.biochem.rhea) {
+    const rh0 = String(det.biochem.rhea).split(';')[0].trim();
+    const rhNum = rh0.replace(/^RHEA:/i, '');
+    if (rhNum) links.push(`<a class="xref-pill" href="https://www.rhea-db.org/rhea/${encodeURIComponent(rhNum)}" target="_blank" rel="noopener">${esc(rh0)} &nearr;</a>`);
+  }
+  if (det.biochem && det.biochem.pm_url) {
+    const nPm = det.biochem.n_pm ? ` (${det.biochem.n_pm})` : '';
+    links.push(`<a class="xref-pill" href="${escAttr(det.biochem.pm_url)}" target="_blank" rel="noopener">PubMed${esc(nPm)} &nearr;</a>`);
+  }
   document.getElementById('public-datasets-links').innerHTML = links.join('');
 }
 
@@ -350,19 +359,21 @@ function renderGeneScorecardPanel(g, det) {
 
   // 1. Exact 9-Component Target Scorecard Waterfall Breakdown Bar
   const scBrk = computeScorecardBreakdown(g);
+  const posSum = SC_COMP_META.reduce((acc, cm) => acc + Math.max(0, scBrk[cm.key] || 0), 0);
+  const drawScale = posSum > 0 ? (Math.min(100, scBrk.total) / posSum) * 3.6 : 3.6;
   let curX = 0;
   const segRects = SC_COMP_META.map(cm => {
     const v = scBrk[cm.key] || 0;
     if (v <= 0.05) return '';
     const x = curX;
     curX += v;
-    return `<rect x="${(x * 3.6).toFixed(1)}" y="2" width="${Math.max(1.5, v * 3.6).toFixed(1)}" height="11" fill="${cm.color}"
-      onmousemove="showPlotTip(event,'${escAttr(cm.label)}',['Contribution: +${v.toFixed(1)} / ${cm.max} pts','Total Priority: ${num(scBrk.total,1)} (${escAttr(scBrk.tier)} tier)'])" onmouseleave="hidePlotTip()"/>`;
+    return `<rect x="${(x * drawScale).toFixed(1)}" y="2" width="${Math.max(1.5, v * drawScale).toFixed(1)}" height="11" fill="${cm.color}"
+      onmousemove="showPlotTip(event,'${escAttr(cm.label)}',['Contribution: +${v.toFixed(1)} / ${cm.max} pts','Net Priority: ${num(scBrk.total,1)} (${escAttr(scBrk.tier)} tier)'])" onmouseleave="hidePlotTip()"/>`;
   }).join('');
   const amrPenBadge = scBrk.p_amr < 0 ? `<span style="color:var(--crimson);font-weight:600;">AMR ${scBrk.p_amr.toFixed(0)}</span>` : '';
   const scBarHtml = `<div style="background:var(--canvas);border:1px solid var(--line-soft);border-radius:8px;padding:6px 9px;">
     <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.70rem;color:var(--ink-2);margin-bottom:3px;">
-      <span><strong>Scorecard Evidence Decomposition</strong> (0&ndash;100 scale)</span>
+      <span><strong>Scorecard Evidence Decomposition</strong> (9-term additive)</span>
       <span class="mono">${amrPenBadge ? amrPenBadge + ' · ' : ''}Net <strong>${num(scBrk.total, 1)}</strong></span>
     </div>
     <svg viewBox="0 0 360 15" width="100%" height="15" style="display:block;border-radius:4px;overflow:hidden;background:#e2e8f0;">
@@ -481,13 +492,17 @@ function renderGeneScorecardPanel(g, det) {
 
   let deStripHtml = '';
   if (deArr) {
+    const bmByC = (OM.de_bm_by_gene && OM.de_bm_by_gene[g.Gene]) ? OM.de_bm_by_gene[g.Gene] : null;
+    const sigCut = -Math.log10(0.05);
     const fRows = cList.map((cn, i) => {
       const lfc = deArr[1 + i * 2];
       const nlp = deArr[2 + i * 2];
-      const se = (seArr && seArr[i] !== null && seArr[i] !== undefined) ? seArr[i] : 0.22;
-      return { cn, idx: i, lfc, nlp, se };
+      const hasSe = Boolean(seArr && seArr[i] !== null && seArr[i] !== undefined);
+      const se = hasSe ? seArr[i] : 0;
+      const bm = (bmByC && bmByC[i] !== null && bmByC[i] !== undefined) ? bmByC[i] : deArr[0];
+      return { cn, idx: i, lfc, nlp, se, hasSe, bm };
     });
-    const maxAbs = Math.max(3.5, Math.min(10.5, Math.ceil(Math.max(...fRows.map(r => Math.abs(r.lfc || 0) + 1.96 * (r.se || 0)), 2.5))));
+    const maxAbs = Math.max(3.5, Math.min(10.5, Math.ceil(Math.max(...fRows.map(r => Math.abs(r.lfc || 0) + (r.hasSe ? 1.96 * r.se : 0)), 2.5))));
     const W = 456, rH = 20, padL = 112, padR = 98, padT = 8, padB = 26;
     const pw = W - padL - padR, ph = fRows.length * rH, H = padT + ph + padB;
     const sx = v => padL + ((Math.max(-maxAbs, Math.min(maxAbs, v)) + maxAbs) / (2 * maxAbs)) * pw;
@@ -510,17 +525,21 @@ function renderGeneScorecardPanel(g, det) {
           <text x="${padL + pw + 6}" y="${(cy + 3).toFixed(1)}" font-size="8.8" font-family="monospace" fill="#94a3b8">NA</text>`;
       }
       const lo = r.lfc - 1.96 * r.se, hi = r.lfc + 1.96 * r.se;
-      const sig = r.nlp !== null && r.nlp >= 1.301 && Math.abs(r.lfc) >= 1.0;
+      const sig = r.nlp !== null && r.nlp >= sigCut && Math.abs(r.lfc) >= 1.0;
       const col = sig ? (r.lfc > 0 ? '#c5221f' : '#00709b') : '#64748b';
       const xLo = sx(lo), xHi = sx(hi), xPt = sx(r.lfc);
-      const pStars = r.nlp >= 3 ? '***' : (r.nlp >= 2 ? '**' : (r.nlp >= 1.301 ? '*' : 'ns'));
+      const pStars = r.nlp >= 3 ? '***' : (r.nlp >= 2 ? '**' : (r.nlp >= sigCut ? '*' : 'ns'));
+      const ciTip = r.hasSe ? `log₂FC: ${(r.lfc>=0?'+':'')+r.lfc.toFixed(2)} ± ${(1.96*r.se).toFixed(2)} (95% CI: ${lo.toFixed(2)} to ${hi.toFixed(2)})` : `log₂FC: ${(r.lfc>=0?'+':'')+r.lfc.toFixed(2)} (lfcSE not reported)`;
+      const whiskersSvg = r.hasSe
+        ? `<line x1="${xLo.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${xHi.toFixed(1)}" y2="${cy.toFixed(1)}" stroke="${col}" stroke-width="1.7"/>
+        <line x1="${xLo.toFixed(1)}" y1="${(cy - 3).toFixed(1)}" x2="${xLo.toFixed(1)}" y2="${(cy + 3).toFixed(1)}" stroke="${col}" stroke-width="1.3"/>
+        <line x1="${xHi.toFixed(1)}" y1="${(cy - 3).toFixed(1)}" x2="${xHi.toFixed(1)}" y2="${(cy + 3).toFixed(1)}" stroke="${col}" stroke-width="1.3"/>`
+        : '';
       return `<g style="cursor:pointer;" onclick="switchTab('tab-de'); document.getElementById('de-contrast-sel').value='${r.idx}'; renderDePlot();"
-        onmousemove="showPlotTip(event,'${escAttr(r.cn)} (DESeq2 Wald Test)',['log₂FC: ${(r.lfc>=0?'+':'')+r.lfc.toFixed(2)} ± ${(1.96*r.se).toFixed(2)} (95% CI: ${lo.toFixed(2)} to ${hi.toFixed(2)})','−log₁₀(BH padj): ${num(r.nlp,2)} · baseMean: ${num(deArr[0],1)} (Click to open Volcano)'])"
+        onmousemove="showPlotTip(event,'${escAttr(r.cn)} (DESeq2 Wald Test)',['${ciTip}','−log₁₀(BH padj): ${num(r.nlp,2)} · baseMean: ${num(r.bm,1)} (Click to open Volcano)'])"
         onmouseleave="hidePlotTip()">
         <text x="${padL - 6}" y="${(cy + 3.2).toFixed(1)}" text-anchor="end" font-size="9.4" font-weight="${sig ? '600' : '400'}" fill="${sig ? '#202124' : '#64748b'}">${esc(cPretty[r.cn] || r.cn)}</text>
-        <line x1="${xLo.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${xHi.toFixed(1)}" y2="${cy.toFixed(1)}" stroke="${col}" stroke-width="1.7"/>
-        <line x1="${xLo.toFixed(1)}" y1="${(cy - 3).toFixed(1)}" x2="${xLo.toFixed(1)}" y2="${(cy + 3).toFixed(1)}" stroke="${col}" stroke-width="1.3"/>
-        <line x1="${xHi.toFixed(1)}" y1="${(cy - 3).toFixed(1)}" x2="${xHi.toFixed(1)}" y2="${(cy + 3).toFixed(1)}" stroke="${col}" stroke-width="1.3"/>
+        ${whiskersSvg}
         <circle cx="${xPt.toFixed(1)}" cy="${cy.toFixed(1)}" r="${sig ? '3.6' : '2.8'}" fill="${col}" stroke="#ffffff" stroke-width="0.9"/>
         <text x="${padL + pw + 6}" y="${(cy + 3.2).toFixed(1)}" font-size="8.8" font-family="monospace" font-weight="${sig ? '700' : '400'}" fill="${col}">${(r.lfc >= 0 ? '+' : '') + r.lfc.toFixed(2)} <tspan fill="#64748b">${pStars}</tspan></text>
       </g>`;
@@ -646,6 +665,58 @@ function renderGeneEvidenceCard(g, det) {
   const card = document.getElementById('exp-evidence-card');
   if (!card) return;
   const blocks = [];
+
+  // 0. UniProt Biochemistry, Molecule Processing & Curated PubMed Literature (v1.5.0)
+  if (det.biochem) {
+    const bc = det.biochem;
+    const bioItems = [];
+    if (g.EC_Number || bc.rhea) {
+      const rheaPills = bc.rhea
+        ? String(bc.rhea).split(';').map(x => x.trim()).filter(Boolean).map(rh => {
+            const rhNum = rh.replace(/^RHEA:/i, '');
+            return `<a class="xref-pill" href="https://www.rhea-db.org/rhea/${encodeURIComponent(rhNum)}" target="_blank" rel="noopener">${esc(rh)} &nearr;</a>`;
+          }).join(' ')
+        : '';
+      bioItems.push(`<div><strong>Enzyme / Reaction IDs:</strong> ${g.EC_Number ? `<span class="pill pill-info mono">EC ${esc(g.EC_Number)}</span> ` : ''}${rheaPills || '<span class="meta-note">No Rhea ID assigned</span>'}</div>`);
+    }
+    if (bc.cat) bioItems.push(`<div><strong>Catalytic Activity:</strong> ${esc(bc.cat)}</div>`);
+    if (bc.cof) bioItems.push(`<div><strong>Cofactors:</strong> ${esc(bc.cof)}</div>`);
+    if (bc.path) bioItems.push(`<div><strong>Metabolic Pathway:</strong> ${esc(bc.path)}</div>`);
+    if (bc.sub) bioItems.push(`<div><strong>Subunit Stoichiometry:</strong> ${esc(bc.sub)}</div>`);
+    if (bc.reg) bioItems.push(`<div><strong>Activity Regulation:</strong> ${esc(bc.reg)}</div>`);
+    if (bc.ptm) bioItems.push(`<div><strong>Post-Translational Notes:</strong> ${esc(bc.ptm)}</div>`);
+    if (bc.proc) bioItems.push(`<div><strong>Molecule Processing &amp; Topology Spans:</strong> <span class="mono" style="font-size:0.74rem;">${esc(bc.proc)}</span></div>`);
+
+    const metaPills = [];
+    if (bc.rev) metaPills.push(`<span class="pill ${bc.rev === 'reviewed' ? 'pill-ok' : 'pill-neutral'}">${bc.rev === 'reviewed' ? 'UniProt Swiss-Prot Reviewed' : 'UniProt TrEMBL'}</span>`);
+    if (bc.mass) metaPills.push(`<span class="pill pill-neutral mono">${Number(bc.mass).toLocaleString()} Da</span>`);
+    if (bc.ncbi_url) metaPills.push(`<a class="xref-pill" href="${escAttr(bc.ncbi_url)}" target="_blank" rel="noopener">NCBI RefSeq Protein &nearr;</a>`);
+    if (bc.ipr_url) metaPills.push(`<a class="xref-pill" href="${escAttr(bc.ipr_url)}" target="_blank" rel="noopener">InterPro Entry &nearr;</a>`);
+    if (bc.str_url) metaPills.push(`<a class="xref-pill" href="${escAttr(bc.str_url)}" target="_blank" rel="noopener">STRING Network &nearr;</a>`);
+
+    const pmidList = bc.pmids ? String(bc.pmids).split(';').map(s => s.trim()).filter(Boolean) : [];
+    const pmidPills = pmidList.map(pm =>
+      `<a class="xref-pill" href="https://pubmed.ncbi.nlm.nih.gov/${encodeURIComponent(pm)}/" target="_blank" rel="noopener">PMID ${esc(pm)} &nearr;</a>`
+    ).join(' ');
+    const pmSearchBtn = bc.pm_url
+      ? `<a class="xref-pill" style="border-color:var(--accent);color:var(--accent);font-weight:600;" href="${escAttr(bc.pm_url)}" target="_blank" rel="noopener">Search All Locus Papers on PubMed &nearr;</a>`
+      : '';
+
+    blocks.push(`<div style="background:var(--canvas);border:1px solid var(--line-soft);border-radius:10px;padding:11px 13px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:7px;">
+        <h3 style="font-size:0.88rem;margin:0;">Biochemistry, Molecule Processing &amp; Curated PubMed Literature</h3>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;">${metaPills.join('')}</div>
+      </div>
+      <div style="font-size:0.77rem;color:var(--ink-2);display:flex;flex-direction:column;gap:5px;line-height:1.48;">
+        ${bioItems.length ? bioItems.join('') : '<div class="meta-note">No curated catalytic reaction or post-translational processing cleave span recorded in UniProtKB for this K96243 locus.</div>'}
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px;padding-top:6px;border-top:1px dashed var(--line-soft);">
+          <strong style="font-size:0.75rem;color:var(--ink);">PubMed Literature (${bc.n_pm ? `${bc.n_pm} locus-specific` : 'K96243 reference'}):</strong>
+          ${pmidPills}
+          ${pmSearchBtn}
+        </div>
+      </div>
+    </div>`);
+  }
 
   // 1. Prime MM-GBSA / Glide SP poses for this gene
   const mmRows = ((D.selectivity && D.selectivity.mmgbsa) || []).filter(r => r.Gene === g.Gene);
@@ -859,10 +930,24 @@ function renderGeneDeepExpression(autoPickPartner = false) {
     yLabel: `${partner.Symbol || partner.Gene} (${partner.Gene}) log₂(TPM + 1)`
   });
 
-  // Clip OLS regression segment to [0, xMax] x [0, yMax]
-  const rx0 = 0, ry0 = Math.max(0, Math.min(yMax, reg.intercept));
-  const rx1 = xMax, ry1 = Math.max(0, Math.min(yMax, reg.slope * xMax + reg.intercept));
-  const regLine = `<line x1="${sx(rx0).toFixed(1)}" y1="${sy(ry0).toFixed(1)}" x2="${sx(rx1).toFixed(1)}" y2="${sy(ry1).toFixed(1)}" stroke="#111315" stroke-width="1.8" stroke-dasharray="5,3"/>`;
+  // Exact geometric clipping of OLS regression line y = reg.slope * x + reg.intercept to [0, xMax] x [0, yMax]
+  const clipPts = [];
+  const addClipPt = (px, py) => {
+    if (px >= -1e-6 && px <= xMax + 1e-6 && py >= -1e-6 && py <= yMax + 1e-6) {
+      const cx = Math.max(0, Math.min(xMax, px)), cy = Math.max(0, Math.min(yMax, py));
+      if (!clipPts.some(q => Math.hypot(q[0] - cx, q[1] - cy) < 1e-4)) clipPts.push([cx, cy]);
+    }
+  };
+  addClipPt(0, reg.intercept);
+  addClipPt(xMax, reg.slope * xMax + reg.intercept);
+  if (Math.abs(reg.slope) > 1e-12) {
+    addClipPt((0 - reg.intercept) / reg.slope, 0);
+    addClipPt((yMax - reg.intercept) / reg.slope, yMax);
+  }
+  clipPts.sort((a, b) => a[0] - b[0]);
+  const regLine = clipPts.length >= 2
+    ? `<line x1="${sx(clipPts[0][0]).toFixed(1)}" y1="${sy(clipPts[0][1]).toFixed(1)}" x2="${sx(clipPts[clipPts.length - 1][0]).toFixed(1)}" y2="${sy(clipPts[clipPts.length - 1][1]).toFixed(1)}" stroke="#111315" stroke-width="1.8" stroke-dasharray="5,3"/>`
+    : '';
 
   const dots = samples.map((s, i) => {
     const col = COND_COLORS[s.Study_Class] || '#00709b';
@@ -1079,6 +1164,7 @@ function renderFullGeneCatalogue() {
     const g = GENES[i];
     if (f === 'Top' && g.Target_Tier !== 'Top') continue;
     if (f === 'Strong' && g.Target_Tier !== 'Strong') continue;
+    if (f === 'Moderate' && g.Target_Tier !== 'Moderate') continue;
     if (f === 'ESS' && g.essential !== 1) continue;
     if (f === 'VIR' && g.Is_Virulence !== 1) continue;
     if (f === 'AMR' && g.Is_AMR !== 1) continue;
@@ -1165,7 +1251,8 @@ function renderSampleAtlas() {
     overlayArr = getGeneSampleLog2Tpm(overlayGene.Gene);
   }
 
-  const isCont = ['Secretion','Stress','Transport','Motility'].includes(colBy) || (colBy === 'GENE_TPM' && Boolean(overlayArr));
+  const isCont = ['Secretion','Stress','Transport','Membrane','Motility','Regulation'].includes(colBy) || (colBy === 'GENE_TPM' && Boolean(overlayArr));
+  const unquantGeneOverlay = (colBy === 'GENE_TPM' && !overlayArr);
   let cMin = 0, cMax = 1;
   const catColors = {};
   if (colBy === 'GENE_TPM' && overlayArr) {
@@ -1174,7 +1261,7 @@ function renderSampleAtlas() {
   } else if (isCont) {
     const cv = filt.map(s => Number(s[colBy] || 0));
     cMin = Math.min(...cv); cMax = Math.max(...cv, cMin + 0.01);
-  } else {
+  } else if (!unquantGeneOverlay) {
     const cats = Array.from(new Set(filt.map(s => String(s[colBy] || 'Other')))).sort();
     cats.forEach((c, idx) => {
       catColors[c] = colBy === 'Study_Class' ? (COND_COLORS[c] || CLUSTER_PALETTE[idx % 12])
@@ -1192,6 +1279,9 @@ function renderSampleAtlas() {
       const gv = overlayArr[sampleIdxById.get(s.Sample_ID)] || 0;
       fill = viridisColor((gv - cMin) / (cMax - cMin || 1));
       extraTip = `${overlayGene.Symbol || overlayGene.Gene} log₂(TPM+1): ${gv.toFixed(2)} (TPM ${(Math.pow(2, gv) - 1).toFixed(1)})`;
+    } else if (unquantGeneOverlay) {
+      fill = '#cbd5e1';
+      extraTip = `${overlayGene ? overlayGene.Gene : 'Selected locus'}: unquantified non-coding locus`;
     } else if (isCont) {
       const f = (Number(s[colBy] || 0) - cMin) / (cMax - cMin);
       fill = viridisColor(f);
@@ -1261,8 +1351,10 @@ function renderSampleAtlas() {
   attachSvgHud('sample-umap-wrap', `BPS_Sample_${coordMode.toUpperCase()}`, '212-Run Sample Transcriptome Manifold');
 
   const legEl = document.getElementById('sample-umap-legend');
-  if (colBy === 'GENE_TPM' && overlayGene) {
+  if (colBy === 'GENE_TPM' && overlayGene && overlayArr) {
     legEl.innerHTML = `<span><strong>${esc(overlayGene.Symbol || overlayGene.Gene)} (${esc(overlayGene.Gene)}) Expression Overlay:</strong> 0.0 &rarr; ${cMax.toFixed(2)} log₂(TPM+1)</span><span class="meta-note">${filt.length} runs plotted</span>`;
+  } else if (unquantGeneOverlay) {
+    legEl.innerHTML = `<span><strong>${esc(overlayGene ? overlayGene.Gene : 'Locus')} Overlay:</strong> Selected non-coding/unquantified locus has no RNA-seq TPM vector</span><span class="meta-note">${filt.length} runs plotted</span>`;
   } else if (isCont) {
     legEl.innerHTML = `<span><strong>${esc(colBy)} VST Activity:</strong> ${cMin.toFixed(2)} &rarr; ${cMax.toFixed(2)}</span><span class="meta-note">${filt.length} runs plotted</span>`;
   } else {
@@ -1576,7 +1668,7 @@ function renderAdaptiveAxes() {
     <td>${esc(r.Comparison)}</td><td><strong>${esc(r.Axis)}</strong></td>
     <td class="mono">${num(r.Mean_A,2)}</td><td class="mono">${num(r.Mean_B,2)}</td>
     <td class="mono" data-sort="${r.Delta || 0}" style="color:${(r.Delta||0)>=0?'var(--crimson)':'var(--accent)'};font-weight:600;">${(r.Delta>=0?'+':'') + num(r.Delta,2)}</td>
-    <td class="mono" data-sort="${r.FDR || 1}">${sci(r.FDR)}</td>
+    <td class="mono" data-sort="${r.FDR ?? 1}">${sci(r.FDR)}</td>
   </tr>`).join('');
 }
 
@@ -1774,7 +1866,8 @@ function renderDePlot() {
     const g = GENES[i];
     const arr = OM.de_by_gene[g.Gene];
     if (!arr) continue;
-    const bm = arr[0] || 1;
+    const bmArr = OM.de_bm_by_gene && OM.de_bm_by_gene[g.Gene];
+    const bm = (bmArr && bmArr[cIdx] !== null && bmArr[cIdx] !== undefined) ? bmArr[cIdx] : (arr[0] || 1);
     const lfc = arr[1 + cIdx * 2];
     const nlp = arr[2 + cIdx * 2];
     if (lfc === null || nlp === null) continue;
@@ -2076,7 +2169,7 @@ function renderGseaExplorer() {
       const y = padT + i * bH;
       const xVal = sx(r.NES);
       const bx = Math.min(midX, xVal), bw = Math.max(2, Math.abs(xVal - midX));
-      const col = r.FDR < 0.25 ? (r.NES >= 0 ? '#c5221f' : '#00709b') : '#94a3b8';
+      const col = (r.FDR !== null && r.FDR !== undefined && r.FDR < 0.25) ? (r.NES >= 0 ? '#c5221f' : '#00709b') : '#94a3b8';
       const idx = rows.indexOf(r);
       const valX = r.NES >= 0 ? (xVal + 4) : (xVal - 4);
       const valAnc = r.NES >= 0 ? 'start' : 'end';
@@ -2242,14 +2335,14 @@ function renderModuleOraTable() {
   const gs = document.getElementById('mod-ora-set').value;
   const kRows = mo.kegg.filter(r => r.gene_set === gs).map(r => ({ db: 'KEGG', name: `${r.pathway_id}: ${r.pathway_name}`, short: r.pathway_name, k: r.k_overlap, M: r.n_term, fdr: r.FDR }));
   const gRows = mo.go.filter(r => r.gene_set === gs).map(r => ({ db: `GO:${r.aspect}`, name: `${r.GO_ID}: ${r.GO_term}`, short: r.GO_term, k: r.k_overlap, M: r.n_term, fdr: r.FDR }));
-  const all = [...kRows, ...gRows].sort((a, b) => (a.fdr || 1) - (b.fdr || 1));
+  const all = [...kRows, ...gRows].sort((a, b) => (a.fdr ?? 1) - (b.fdr ?? 1));
 
   // Render Top 10 Enriched Terms ORA Dot-Plot SVG
   const dpWrap = document.getElementById('mod-ora-dotplot-wrap');
   if (dpWrap) {
     const top10 = all.slice(0, 10);
     if (top10.length) {
-      const nlps = top10.map(r => -Math.log10(Math.max(1e-30, r.fdr || 1)));
+      const nlps = top10.map(r => -Math.log10(Math.max(1e-30, r.fdr ?? 1)));
       const xMax = Math.max(3, Math.ceil(Math.max(...nlps) * 1.12));
       const W = 580, rH = 22, padL = 225, padR = 26, padT = 24, padB = 36;
       const pw = W - padL - padR, ph = top10.length * rH, H = padT + ph + padB;
@@ -2260,7 +2353,7 @@ function renderModuleOraTable() {
       const xSig = sx(1.301);
       const dots = top10.map((r, i) => {
         const cy = padT + (i + 0.5) * rH;
-        const nlp = -Math.log10(Math.max(1e-30, r.fdr || 1));
+        const nlp = -Math.log10(Math.max(1e-30, r.fdr ?? 1));
         const cx = sx(nlp);
         const rad = Math.max(4, Math.min(9.5, 2.5 + Math.sqrt(r.k || 1) * 1.1));
         const col = r.db === 'KEGG' ? '#00709b' : '#c5221f';
@@ -2290,7 +2383,7 @@ function renderModuleOraTable() {
     <td><span class="pill ${r.db==='KEGG'?'pill-info':'pill-neutral'}">${esc(r.db)}</span></td>
     <td>${esc(r.name)}</td>
     <td class="mono" data-sort="${r.k}">${r.k} / ${r.M}</td>
-    <td class="mono" data-sort="${r.fdr}">${sci(r.fdr)}</td>
+    <td class="mono" data-sort="${r.fdr ?? 1}">${sci(r.fdr)}</td>
   </tr>`).join('');
 }
 """

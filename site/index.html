@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>BPS Transcriptome Atlas (v1.4.0) — B. pseudomallei Multi-Omics, 3D ATP5F1B Selectivity &amp; QSAR Web Server</title>
-<meta name="description" content="Zero-server research portal integrating 212 Burkholderia pseudomallei RNA-seq runs, Sample &amp; Gene UMAPs, 6 DESeq2 contrasts, GSEA/ORA, STRING/TF networks, PMC3950516 essentiality, Schrödinger Prime MM-GBSA human ATP5F1B selectivity, 2D RDKit ChEMBL QSAR/SALI, and Host-Directed Therapy.">
-<meta property="og:title" content="BPS Transcriptome Atlas (v1.4.0) — B. pseudomallei Multi-Omics, 3D Selectivity &amp; Clinical Server">
-<meta property="og:description" content="Interactive 3D docked pose &amp; binding-site viewer, 212-run &amp; 12-cluster UMAPs, 6-contrast Volcano/MA, multi-layer networks, Prime MM-GBSA vs human ATP5F1B, 2D RDKit QSAR/SALI, and client-side exact ORA.">
+<title>BPS Transcriptome Atlas (v1.5.0) — B. pseudomallei Multi-Omics, Biochemistry, 3D Selectivity, QSAR &amp; openFDA Server</title>
+<meta name="description" content="Zero-server research portal integrating 212 Burkholderia pseudomallei RNA-seq runs, UniProt biochemistry &amp; processing, Sample &amp; Gene UMAPs, 6 DESeq2 contrasts, GSEA/ORA, STRING/TF networks, PMC3950516 essentiality, Schrödinger Prime MM-GBSA human ATP5F1B selectivity, 2D RDKit ChEMBL QSAR/SALI, openFDA drug labels, ClinicalTrials.gov, PubMed, and Host-Directed Therapy.">
+<meta property="og:title" content="BPS Transcriptome Atlas (v1.5.0) — B. pseudomallei Multi-Omics, 3D Selectivity &amp; Clinical Server">
+<meta property="og:description" content="Interactive 3D docked pose &amp; binding-site viewer, UniProt biochemistry &amp; processing, 212-run &amp; 12-cluster UMAPs, 6-contrast Volcano/MA, multi-layer networks, Prime MM-GBSA vs human ATP5F1B, 2D RDKit QSAR/SALI, openFDA SPL labels, and client-side exact ORA.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://siddugayam.github.io/BPS_Transcriptome_Atlas/">
 <link rel="canonical" href="https://siddugayam.github.io/BPS_Transcriptome_Atlas/">
@@ -16,8 +16,8 @@
 {
   "@context": "https://schema.org",
   "@type": "Dataset",
-  "name": "BPS Transcriptome Atlas (v1.4.0)",
-  "version": "1.4.0",
+  "name": "BPS Transcriptome Atlas (v1.5.0)",
+  "version": "1.5.0",
   "url": "https://siddugayam.github.io/BPS_Transcriptome_Atlas/",
   "sameAs": "https://github.com/siddugayam/BPS_Transcriptome_Atlas",
   "description": "Unified Burkholderia pseudomallei K96243 transcriptome (212 runs, 18 BioProjects), experimental TraDIS essentiality (PMC3950516), Schrödinger Prime MM-GBSA selectivity vs. human mitochondrial ATP5F1B, scaffold-split ChEMBL QSAR/MMPA/SALI, clinical pharmacology, and dual-RNA-seq host-directed therapy atlas.",
@@ -1248,7 +1248,7 @@
     <a class="brand" href="#tab=explorer" onclick="switchTab('tab-explorer', document.getElementById('btn-tab-explorer')); return false;">
       <span class="brand-dot"></span>
       <span>BPS Transcriptome Atlas</span>
-      <span class="ver-pill">v1.4.0</span>
+      <span class="ver-pill">v1.5.0</span>
     </a>
 
     <nav class="nav-tabs" aria-label="Atlas sections">
@@ -1316,7 +1316,9 @@
       <span data-term="kpi_mmgbsa"><strong id="kpi-n-mmgbsa">115</strong> MM-GBSA poses</span>
       <span data-term="kpi_qsar"><strong id="kpi-n-qsar">183</strong> ChEMBL QSAR cmpds</span>
       <span data-term="kpi_pdb"><strong id="kpi-n-pdb">333</strong> RCSB PDBs</span>
-      <span data-term="kpi_clinical"><strong id="kpi-n-trials">13</strong> clinical trials</span>
+      <span data-term="kpi_clinical"><strong id="kpi-n-trials">23</strong> clinical trials</span>
+      <span><strong id="kpi-n-fda">23</strong> FDA drug labels</span>
+      <span><strong id="kpi-n-lit">268</strong> PubMed papers</span>
       <span><strong>32</strong> HDT targets</span>
     </div>
 
@@ -1557,8 +1559,9 @@
             <input type="search" class="ctrl-input" id="cat-search" placeholder="Filter 6,425 genes by locus, legacy BPSL/BPSS, symbol, product, EC, UniProt, PDB..." style="flex:1;min-width:260px;" oninput="renderFullGeneCatalogue()">
             <select id="cat-filter" onchange="renderFullGeneCatalogue()">
               <option value="ALL">All 6,425 loci</option>
-              <option value="Top">Scorecard: Top (&ge;65)</option>
-              <option value="Strong">Scorecard: Strong (50&ndash;64.9)</option>
+              <option value="Top">Scorecard: Top (&gt;65.0)</option>
+              <option value="Strong">Scorecard: Strong (45.1&ndash;65.0)</option>
+              <option value="Moderate">Scorecard: Moderate (25.1&ndash;45.0)</option>
               <option value="ESS">TraDIS Essential (501)</option>
               <option value="VIR">VFDB Virulence</option>
               <option value="AMR">CARD AMR (104)</option>
@@ -1630,7 +1633,9 @@
                   <option value="Secretion">Adaptive Axis: Secretion</option>
                   <option value="Stress">Adaptive Axis: Stress</option>
                   <option value="Transport">Adaptive Axis: Transport</option>
+                  <option value="Membrane">Adaptive Axis: Membrane</option>
                   <option value="Motility">Adaptive Axis: Motility</option>
+                  <option value="Regulation">Adaptive Axis: Regulation</option>
                 </select>
               </label>
               <label>Gene Overlay:
@@ -2324,10 +2329,10 @@
           <div class="card-head">
             <div>
               <h2>Sensitivity-Tunable Integrated Target Scorecard (All 6,425 K96243 Genes)</h2>
-              <div class="meta-note">Inspect default frozen v1.4.0 Priority scores (Eq. F10) or adjust multi-evidence multipliers to test target-ranking robustness</div>
+              <div class="meta-note">Inspect default frozen v1.5.0 Priority scores (Eq. F10) or adjust multi-evidence multipliers to test target-ranking robustness</div>
             </div>
             <div style="display:flex;gap:7px;">
-              <button class="btn-subtle" onclick="resetScorecardWeights()">Reset Frozen v1.4.0 Weights</button>
+              <button class="btn-subtle" onclick="resetScorecardWeights()">Reset Frozen v1.5.0 Weights</button>
               <button class="btn-subtle" onclick="exportScorecardCSV()">Export Ranked CSV</button>
             </div>
           </div>
@@ -2399,8 +2404,8 @@
             </div>
             <div id="cliff-2d-pair-view"></div>
             <div class="seg-group" style="margin-bottom:10px;">
-              <button class="seg-btn active" id="btn-sali-mode" onclick="setCliffTableMode('sali',this)">Top SALI Cliffs (120)</button>
-              <button class="seg-btn" id="btn-mmpa-mode" onclick="setCliffTableMode('mmpa',this)">Hussain-Rea MMPA Pairs (120)</button>
+              <button class="seg-btn active" id="btn-sali-mode" onclick="setCliffTableMode('sali',this)">SALI Activity Cliffs (673)</button>
+              <button class="seg-btn" id="btn-mmpa-mode" onclick="setCliffTableMode('mmpa',this)">Hussain-Rea MMPA Pairs (262)</button>
               <button class="seg-btn" id="btn-chembl-mode" onclick="setCliffTableMode('chembl',this)">ChEMBL Bioactivities (847)</button>
             </div>
             <div class="table-wrap" style="max-height:290px;" id="cliff-table-container"></div>
@@ -2449,8 +2454,8 @@
     <section id="tab-clinical" class="panel">
       <div class="view-bar">
         <div class="seg-group">
-          <button class="seg-btn active" id="seg-clin-drugs" onclick="switchSub('clin-sub','clin-drugs',this); renderClinicalMedchem();">2D RDKit Drug Gallery, CNS MPO &amp; QikProp ADMET</button>
-          <button class="seg-btn" id="seg-clin-trials" onclick="switchSub('clin-sub','clin-trials',this); renderTrialsAndLit();">ClinicalTrials.gov (13) &amp; Literature (90)</button>
+          <button class="seg-btn active" id="seg-clin-drugs" onclick="switchSub('clin-sub','clin-drugs',this); renderClinicalMedchem();">2D RDKit Drug Gallery, openFDA SPL &amp; CNS MPO</button>
+          <button class="seg-btn" id="seg-clin-trials" onclick="switchSub('clin-sub','clin-trials',this); renderTrialsAndLit();">ClinicalTrials.gov (23), openFDA (23) &amp; PubMed (268)</button>
           <button class="seg-btn" id="seg-clin-host" onclick="switchSub('clin-sub','clin-host',this); renderHostHdtView();">Dual-RNA-seq Host &amp; HDT (32)</button>
           <button class="seg-btn" id="seg-clin-batch" onclick="switchSub('clin-sub','clin-batch',this); runBatchTriageAndOra();">Batch Signature Triage &amp; Exact ORA</button>
         </div>
@@ -2498,6 +2503,7 @@
             </div>
             <div class="seg-group">
               <button class="seg-btn active" id="btn-clin-mat-mpo" onclick="renderClinMatrixMode('mpo',this)">29-Compound CNS MPO &amp; QikProp Table</button>
+              <button class="seg-btn" id="btn-clin-mat-fda" onclick="renderClinMatrixMode('fda',this)">Official openFDA SPL Labels &amp; FAERS (23)</button>
               <button class="seg-btn" id="btn-clin-mat-mic" onclick="renderClinMatrixMode('mic',this)">ChEMBL Whole-Cell MICs (220)</button>
             </div>
           </div>
@@ -2509,16 +2515,16 @@
         <div class="card">
           <div class="card-head">
             <div>
-              <h2>ClinicalTrials.gov Registered Melioidosis Studies (13 Trials &middot; 29,899 Total Participants)</h2>
-              <div class="meta-note">Interventional and observational clinical studies cross-referenced to Atlas eradication and intensive-phase drugs</div>
+              <h2>ClinicalTrials.gov Registered Melioidosis, ARV-1801 &amp; <i>Burkholderia</i> Studies (23 Trials)</h2>
+              <div class="meta-note">Interventional, Phase 2/3/4, diagnostic, and observational clinical studies via ClinicalTrials.gov API v2 cross-referenced to Atlas therapeutics</div>
             </div>
           </div>
           <div class="table-wrap" style="max-height:310px;">
             <table id="trials-table">
               <thead>
                 <tr>
-                  <th>NCT ID</th><th>Phase</th><th>Status</th>
-                  <th class="sortable" onclick="sortTableBy('trials-table',3,'num')">Enrollment</th>
+                  <th>NCT ID</th><th>Scope</th><th>Phase</th><th>Status</th>
+                  <th class="sortable" onclick="sortTableBy('trials-table',4,'num')">Enrollment</th>
                   <th>Countries</th><th>Matched Atlas Drugs</th><th>Title &amp; Primary Outcome</th>
                 </tr>
               </thead>
@@ -2530,21 +2536,48 @@
         <div class="card">
           <div class="card-head">
             <div>
-              <h2>Curated Open-Access Translational Literature (90 Europe PMC / PubMed Studies)</h2>
-              <div class="meta-note">Clinical trials, transcriptomics, structural pharmacology, and host immunity</div>
+              <h2>Official US FDA SPL Drug Labels &amp; FAERS Pharmacovigilance Profiles (23 Drugs &middot; openFDA)</h2>
+              <div class="meta-note">Verified NDA/ANDA/BLA regulatory labels, Boxed Warnings, Indications, Mechanism/Microbiology, Top 5 FAERS MedDRA events, and direct DailyMed SPL links</div>
+            </div>
+            <input type="search" class="ctrl-input" id="fda-lbl-q" placeholder="Filter 23 FDA drug labels (e.g. ceftazidime, boxed, avycaz, anakinra)..." style="min-width:260px;" oninput="renderTrialsAndLit()">
+          </div>
+          <div class="table-wrap" style="max-height:320px;">
+            <table id="openfda-table">
+              <thead>
+                <tr>
+                  <th class="sortable" onclick="sortTableBy('openfda-table',0,'str')">Drug / Brands</th>
+                  <th>Atlas Role</th>
+                  <th>NDA / Route</th>
+                  <th>Boxed Warning</th>
+                  <th>FDA Indications &amp; Microbiology Summary</th>
+                  <th>Top FAERS Adverse Events</th>
+                  <th>DailyMed</th>
+                </tr>
+              </thead>
+              <tbody id="openfda-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Curated Peer-Reviewed Bibliography with Direct PubMed Links (268 PubMed &amp; Europe PMC Studies)</h2>
+              <div class="meta-note">Clinical trials, K96243 transcriptomics, TraDIS essentiality, structural enzymology, efflux/cell-wall pharmacology, and host immunity</div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <select id="lit-cat-sel" onchange="renderTrialsAndLit()"><option value="ALL">All categories</option></select>
-              <input type="search" class="ctrl-input" id="lit-q" placeholder="Filter title, author, drug, gene..." oninput="renderTrialsAndLit()">
+              <input type="search" class="ctrl-input" id="lit-q" placeholder="Filter title, author, PMID, drug, gene..." oninput="renderTrialsAndLit()">
             </div>
           </div>
-          <div class="table-wrap" style="max-height:360px;">
+          <div class="table-wrap" style="max-height:380px;">
             <table id="lit-table">
               <thead>
                 <tr>
                   <th class="sortable" onclick="sortTableBy('lit-table',0,'num')">Year</th>
-                  <th class="sortable" onclick="sortTableBy('lit-table',1,'num')">Citations</th>
-                  <th>Category</th><th>First Author &amp; Journal</th><th>Title</th>
+                  <th>PubMed / DOI</th>
+                  <th class="sortable" onclick="sortTableBy('lit-table',2,'num')">Citations</th>
+                  <th>Category</th><th>First Author &amp; Journal</th><th>Title &amp; Matched Entities</th>
                 </tr>
               </thead>
               <tbody id="lit-tbody"></tbody>
@@ -2679,7 +2712,7 @@
         <div class="seg-group">
           <button class="seg-btn active" id="seg-doc-eq" onclick="switchSub('doc-sub','doc-eq',this); renderFormulaGallery();">KaTeX Mathematical Specification (F1&ndash;F18)</button>
           <button class="seg-btn" id="seg-doc-sql" onclick="switchSub('doc-sub','doc-sql',this); runClientSqlQuery();">In-Browser SQL / Table Query Console</button>
-          <button class="seg-btn" id="seg-doc-api" onclick="switchSub('doc-sub','doc-api',this); renderApiAndTables();">86-Table Catalogue &amp; Static REST API (api/v1/)</button>
+          <button class="seg-btn" id="seg-doc-api" onclick="switchSub('doc-sub','doc-api',this); renderApiAndTables();">88-Table Catalogue &amp; Static REST API (api/v1/)</button>
         </div>
         <button class="guide-btn" onclick="openGuideDrawer('docs')">&#9432; How this works</button>
       </div>
@@ -2707,7 +2740,8 @@
               <option value="SELECT compound, category, MW, cLogP, TPSA, CNS_MPO, QED, gram_neg_entry_favorable FROM medchem_descriptors WHERE CNS_MPO >= 3.5 ORDER BY CNS_MPO DESC LIMIT 30">Preset 3: Neuro-melioidosis BBB-favorable compounds (CNS MPO &ge; 3.5)</option>
               <option value="SELECT Gene_Cluster, n_genes, label, top_kegg FROM atlas_gene_clusters ORDER BY n_genes DESC LIMIT 12">Preset 4: All 12 Gene Co-Expression UMAP functional clusters</option>
               <option value="SELECT drug, gene, locus_tag, change, mechanism_type, effect, pmid FROM resistance_mutations ORDER BY drug ASC LIMIT 25">Preset 5: Curated PubMed-verified clinical AMR resistance mutations</option>
-              <option value="SELECT table_name, n_rows, n_cols, description FROM _tables ORDER BY n_rows DESC LIMIT 90">Preset 6: Full 86-table SQLite database registry sorted by row count</option>
+              <option value="SELECT compound, drug_role, application_number, route, has_boxed_warning, faers_top5_reactions, dailymed_url FROM openfda_drug_labels ORDER BY has_boxed_warning DESC LIMIT 25">Preset 6: Official US FDA SPL drug labels, NDA/ANDA numbers &amp; top FAERS reactions</option>
+              <option value="SELECT table_name, n_rows, n_cols, description FROM _tables ORDER BY n_rows DESC LIMIT 95">Preset 7: Full 88-table SQLite database registry sorted by row count</option>
             </select>
           </div>
           <textarea id="sql-query-box" class="batch-area" style="min-height:74px;">SELECT Gene, Symbol, Product, Target_Priority, Target_Tier, host_log2FC, essential FROM genes WHERE host_log2FC > 3 AND essential = 1 ORDER BY Target_Priority DESC LIMIT 25</textarea>
@@ -2741,10 +2775,10 @@ python3 examples/bps_atlas_client.py https://siddugayam.github.io/BPS_Transcript
           <div class="card">
             <div class="card-head">
               <div>
-                <h2>SQLite Master Schema Registry (86 Registered Tables + 3 Views)</h2>
-                <div class="meta-note">Full <code>190 MB</code> SQLite database and <code>315 MB</code> CSV/Parquet mirrors available in the Release Drive</div>
+                <h2>SQLite Master Schema Registry (88 Registered Tables + 2 Views)</h2>
+                <div class="meta-note">Full <code>190 MB</code> SQLite database and <code>320 MB</code> CSV/Parquet mirrors available in the Release Drive</div>
               </div>
-              <input type="search" class="ctrl-input" id="schema-q" placeholder="Filter 86 tables..." oninput="renderApiAndTables()">
+              <input type="search" class="ctrl-input" id="schema-q" placeholder="Filter 88 tables..." oninput="renderApiAndTables()">
             </div>
             <div class="table-wrap" style="max-height:430px;">
               <table id="schema-reg-table">
@@ -2772,9 +2806,9 @@ python3 examples/bps_atlas_client.py https://siddugayam.github.io/BPS_Transcript
   <div class="wrap">
     <div class="grid-2">
       <div>
-        <h2 style="margin:0 0 8px;font-size:1.08rem;">About BPS Transcriptome Atlas (v1.4.0)</h2>
+        <h2 style="margin:0 0 8px;font-size:1.08rem;">About BPS Transcriptome Atlas (v1.5.0)</h2>
         <p style="margin:0 0 10px;color:var(--ink-2);max-width:72ch;">
-          <strong>BPS Transcriptome Atlas</strong> unifies <strong>212 public RNA-seq libraries</strong> across <strong>18 SRA/ENA BioProjects</strong> for <em>Burkholderia pseudomallei</em> K96243 with experimental TraDIS essentiality (Moule et al. 2014, <code>PMC3950516</code>), multi-layer co-expression / TF / STRING interactomes, 333 experimental RCSB PDB structures, Schrödinger 2026-3 <code>SiteMap</code> &amp; <code>Prime MM-GBSA</code> human mitochondrial <code>ATP5F1B</code> selectivity counter-screening, Bemis-Murcko scaffold-split ChEMBL QSAR / SALI activity cliffs, neuro-melioidosis <code>CNS MPO</code> pharmacology, and dual-RNA-seq Host-Directed Therapy candidates.
+          <strong>BPS Transcriptome Atlas</strong> unifies <strong>212 public RNA-seq libraries</strong> across <strong>18 SRA/ENA BioProjects</strong> for <em>Burkholderia pseudomallei</em> K96243 with UniProtKB enzymatic biochemistry &amp; molecule processing (<code>5,670</code> proteins), experimental TraDIS essentiality (Moule et al. 2014, <code>PMC3950516</code>), multi-layer co-expression / TF / STRING interactomes, 333 experimental RCSB PDB structures, Schrödinger 2026-3 <code>SiteMap</code> &amp; <code>Prime MM-GBSA</code> human mitochondrial <code>ATP5F1B</code> selectivity counter-screening, Bemis-Murcko scaffold-split ChEMBL QSAR / SALI activity cliffs, official US FDA SPL drug labels (<code>openFDA</code>), ClinicalTrials.gov v2 studies, PubMed cross-links, and dual-RNA-seq Host-Directed Therapy candidates.
         </p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <a class="btn-subtle" href="manual.html">Technical &amp; KaTeX Manual</a>
@@ -2784,10 +2818,10 @@ python3 examples/bps_atlas_client.py https://siddugayam.github.io/BPS_Transcript
       </div>
       <div>
         <div style="font-weight:650;margin-bottom:6px;font-size:0.86rem;">BibTeX Citation (Cite Atlas + Underlying BioProjects)</div>
-        <div class="code-box" style="font-size:0.71rem;">@dataset{bps_transcriptome_atlas_v140,
-  title   = {BPS Transcriptome Atlas (v1.4.0): Burkholderia pseudomallei K96243
-             Transcriptome, 3D ATP5F1B Selectivity, Scaffold-Split QSAR &amp; HDT Portal},
-  version = {1.4.0},
+        <div class="code-box" style="font-size:0.71rem;">@dataset{bps_transcriptome_atlas_v150,
+  title   = {BPS Transcriptome Atlas (v1.5.0): Burkholderia pseudomallei K96243
+             Transcriptome, Biochemistry, 3D ATP5F1B Selectivity, QSAR, openFDA &amp; HDT Portal},
+  version = {1.5.0},
   year    = {2026},
   url     = {https://siddugayam.github.io/BPS_Transcriptome_Atlas/}
 }</div>
@@ -2798,7 +2832,7 @@ python3 examples/bps_atlas_client.py https://siddugayam.github.io/BPS_Transcript
 
 <footer>
   <div class="wrap" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;">
-    <span><strong>BPS Transcriptome Atlas v1.4.0</strong> &middot; <em>Burkholderia pseudomallei</em> K96243 &middot; Code: MIT / Data: CC BY 4.0</span>
+    <span><strong>BPS Transcriptome Atlas v1.5.0</strong> &middot; <em>Burkholderia pseudomallei</em> K96243 &middot; Code: MIT / Data: CC BY 4.0</span>
     <span>Zero-server static architecture &middot; Bundled local <code>3Dmol.js</code>, <code>KaTeX</code> &amp; <code>RDKit 2D SVGs</code></span>
   </div>
 </footer>
@@ -3011,11 +3045,12 @@ function quantileSorted(sorted, q) {
 }
 
 function computeBoxStats(vals) {
-  const n = vals.length;
+  const clean = Array.from(vals || []).map(Number).filter(Number.isFinite);
+  const n = clean.length;
   if (!n) return { n: 0, min: 0, p10: 0, q25: 0, med: 0, q75: 0, p90: 0, max: 0, mean: 0, sd: 0 };
-  const s = [...vals].sort((a, b) => a - b);
+  const s = clean.sort((a, b) => a - b);
   const mean = s.reduce((a, b) => a + b, 0) / n;
-  const sd = Math.sqrt(s.reduce((a, b) => a + (b - mean) ** 2, 0) / n);
+  const sd = n > 1 ? Math.sqrt(s.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1)) : 0;
   return {
     n,
     min: s[0],
@@ -3059,7 +3094,9 @@ function computeRegressionStats(xs, ys) {
   const r = (sxx > 0 && syy > 0) ? (sxy / Math.sqrt(sxx * syy)) : 0;
   const slope = sxx > 0 ? (sxy / sxx) : 0;
   const intercept = my - slope * mx;
-  const rx = rankVector(xs), ry = rankVector(ys);
+  const xsN = xs.length === n ? xs : Array.prototype.slice.call(xs, 0, n);
+  const ysN = ys.length === n ? ys : Array.prototype.slice.call(ys, 0, n);
+  const rx = rankVector(xsN), ry = rankVector(ysN);
   let mrx = (n + 1) / 2, rxx = 0, ryy = 0, rxy = 0;
   for (let i = 0; i < n; i++) {
     const dx = rx[i] - mrx, dy = ry[i] - mrx;
@@ -4308,6 +4345,15 @@ function updatePublicCrossRefBar(g, det) {
     const c0 = String(det.crossref.ChEMBL).split(';')[0].trim();
     links.push(`<a class="xref-pill" href="https://www.ebi.ac.uk/chembl/target_report_card/${encodeURIComponent(c0)}/" target="_blank" rel="noopener">ChEMBL ${esc(c0)}</a>`);
   }
+  if (det.biochem && det.biochem.rhea) {
+    const rh0 = String(det.biochem.rhea).split(';')[0].trim();
+    const rhNum = rh0.replace(/^RHEA:/i, '');
+    if (rhNum) links.push(`<a class="xref-pill" href="https://www.rhea-db.org/rhea/${encodeURIComponent(rhNum)}" target="_blank" rel="noopener">${esc(rh0)} &nearr;</a>`);
+  }
+  if (det.biochem && det.biochem.pm_url) {
+    const nPm = det.biochem.n_pm ? ` (${det.biochem.n_pm})` : '';
+    links.push(`<a class="xref-pill" href="${escAttr(det.biochem.pm_url)}" target="_blank" rel="noopener">PubMed${esc(nPm)} &nearr;</a>`);
+  }
   document.getElementById('public-datasets-links').innerHTML = links.join('');
 }
 
@@ -4523,19 +4569,21 @@ function renderGeneScorecardPanel(g, det) {
 
   // 1. Exact 9-Component Target Scorecard Waterfall Breakdown Bar
   const scBrk = computeScorecardBreakdown(g);
+  const posSum = SC_COMP_META.reduce((acc, cm) => acc + Math.max(0, scBrk[cm.key] || 0), 0);
+  const drawScale = posSum > 0 ? (Math.min(100, scBrk.total) / posSum) * 3.6 : 3.6;
   let curX = 0;
   const segRects = SC_COMP_META.map(cm => {
     const v = scBrk[cm.key] || 0;
     if (v <= 0.05) return '';
     const x = curX;
     curX += v;
-    return `<rect x="${(x * 3.6).toFixed(1)}" y="2" width="${Math.max(1.5, v * 3.6).toFixed(1)}" height="11" fill="${cm.color}"
-      onmousemove="showPlotTip(event,'${escAttr(cm.label)}',['Contribution: +${v.toFixed(1)} / ${cm.max} pts','Total Priority: ${num(scBrk.total,1)} (${escAttr(scBrk.tier)} tier)'])" onmouseleave="hidePlotTip()"/>`;
+    return `<rect x="${(x * drawScale).toFixed(1)}" y="2" width="${Math.max(1.5, v * drawScale).toFixed(1)}" height="11" fill="${cm.color}"
+      onmousemove="showPlotTip(event,'${escAttr(cm.label)}',['Contribution: +${v.toFixed(1)} / ${cm.max} pts','Net Priority: ${num(scBrk.total,1)} (${escAttr(scBrk.tier)} tier)'])" onmouseleave="hidePlotTip()"/>`;
   }).join('');
   const amrPenBadge = scBrk.p_amr < 0 ? `<span style="color:var(--crimson);font-weight:600;">AMR ${scBrk.p_amr.toFixed(0)}</span>` : '';
   const scBarHtml = `<div style="background:var(--canvas);border:1px solid var(--line-soft);border-radius:8px;padding:6px 9px;">
     <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.70rem;color:var(--ink-2);margin-bottom:3px;">
-      <span><strong>Scorecard Evidence Decomposition</strong> (0&ndash;100 scale)</span>
+      <span><strong>Scorecard Evidence Decomposition</strong> (9-term additive)</span>
       <span class="mono">${amrPenBadge ? amrPenBadge + ' · ' : ''}Net <strong>${num(scBrk.total, 1)}</strong></span>
     </div>
     <svg viewBox="0 0 360 15" width="100%" height="15" style="display:block;border-radius:4px;overflow:hidden;background:#e2e8f0;">
@@ -4654,13 +4702,17 @@ function renderGeneScorecardPanel(g, det) {
 
   let deStripHtml = '';
   if (deArr) {
+    const bmByC = (OM.de_bm_by_gene && OM.de_bm_by_gene[g.Gene]) ? OM.de_bm_by_gene[g.Gene] : null;
+    const sigCut = -Math.log10(0.05);
     const fRows = cList.map((cn, i) => {
       const lfc = deArr[1 + i * 2];
       const nlp = deArr[2 + i * 2];
-      const se = (seArr && seArr[i] !== null && seArr[i] !== undefined) ? seArr[i] : 0.22;
-      return { cn, idx: i, lfc, nlp, se };
+      const hasSe = Boolean(seArr && seArr[i] !== null && seArr[i] !== undefined);
+      const se = hasSe ? seArr[i] : 0;
+      const bm = (bmByC && bmByC[i] !== null && bmByC[i] !== undefined) ? bmByC[i] : deArr[0];
+      return { cn, idx: i, lfc, nlp, se, hasSe, bm };
     });
-    const maxAbs = Math.max(3.5, Math.min(10.5, Math.ceil(Math.max(...fRows.map(r => Math.abs(r.lfc || 0) + 1.96 * (r.se || 0)), 2.5))));
+    const maxAbs = Math.max(3.5, Math.min(10.5, Math.ceil(Math.max(...fRows.map(r => Math.abs(r.lfc || 0) + (r.hasSe ? 1.96 * r.se : 0)), 2.5))));
     const W = 456, rH = 20, padL = 112, padR = 98, padT = 8, padB = 26;
     const pw = W - padL - padR, ph = fRows.length * rH, H = padT + ph + padB;
     const sx = v => padL + ((Math.max(-maxAbs, Math.min(maxAbs, v)) + maxAbs) / (2 * maxAbs)) * pw;
@@ -4683,17 +4735,21 @@ function renderGeneScorecardPanel(g, det) {
           <text x="${padL + pw + 6}" y="${(cy + 3).toFixed(1)}" font-size="8.8" font-family="monospace" fill="#94a3b8">NA</text>`;
       }
       const lo = r.lfc - 1.96 * r.se, hi = r.lfc + 1.96 * r.se;
-      const sig = r.nlp !== null && r.nlp >= 1.301 && Math.abs(r.lfc) >= 1.0;
+      const sig = r.nlp !== null && r.nlp >= sigCut && Math.abs(r.lfc) >= 1.0;
       const col = sig ? (r.lfc > 0 ? '#c5221f' : '#00709b') : '#64748b';
       const xLo = sx(lo), xHi = sx(hi), xPt = sx(r.lfc);
-      const pStars = r.nlp >= 3 ? '***' : (r.nlp >= 2 ? '**' : (r.nlp >= 1.301 ? '*' : 'ns'));
+      const pStars = r.nlp >= 3 ? '***' : (r.nlp >= 2 ? '**' : (r.nlp >= sigCut ? '*' : 'ns'));
+      const ciTip = r.hasSe ? `log₂FC: ${(r.lfc>=0?'+':'')+r.lfc.toFixed(2)} ± ${(1.96*r.se).toFixed(2)} (95% CI: ${lo.toFixed(2)} to ${hi.toFixed(2)})` : `log₂FC: ${(r.lfc>=0?'+':'')+r.lfc.toFixed(2)} (lfcSE not reported)`;
+      const whiskersSvg = r.hasSe
+        ? `<line x1="${xLo.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${xHi.toFixed(1)}" y2="${cy.toFixed(1)}" stroke="${col}" stroke-width="1.7"/>
+        <line x1="${xLo.toFixed(1)}" y1="${(cy - 3).toFixed(1)}" x2="${xLo.toFixed(1)}" y2="${(cy + 3).toFixed(1)}" stroke="${col}" stroke-width="1.3"/>
+        <line x1="${xHi.toFixed(1)}" y1="${(cy - 3).toFixed(1)}" x2="${xHi.toFixed(1)}" y2="${(cy + 3).toFixed(1)}" stroke="${col}" stroke-width="1.3"/>`
+        : '';
       return `<g style="cursor:pointer;" onclick="switchTab('tab-de'); document.getElementById('de-contrast-sel').value='${r.idx}'; renderDePlot();"
-        onmousemove="showPlotTip(event,'${escAttr(r.cn)} (DESeq2 Wald Test)',['log₂FC: ${(r.lfc>=0?'+':'')+r.lfc.toFixed(2)} ± ${(1.96*r.se).toFixed(2)} (95% CI: ${lo.toFixed(2)} to ${hi.toFixed(2)})','−log₁₀(BH padj): ${num(r.nlp,2)} · baseMean: ${num(deArr[0],1)} (Click to open Volcano)'])"
+        onmousemove="showPlotTip(event,'${escAttr(r.cn)} (DESeq2 Wald Test)',['${ciTip}','−log₁₀(BH padj): ${num(r.nlp,2)} · baseMean: ${num(r.bm,1)} (Click to open Volcano)'])"
         onmouseleave="hidePlotTip()">
         <text x="${padL - 6}" y="${(cy + 3.2).toFixed(1)}" text-anchor="end" font-size="9.4" font-weight="${sig ? '600' : '400'}" fill="${sig ? '#202124' : '#64748b'}">${esc(cPretty[r.cn] || r.cn)}</text>
-        <line x1="${xLo.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${xHi.toFixed(1)}" y2="${cy.toFixed(1)}" stroke="${col}" stroke-width="1.7"/>
-        <line x1="${xLo.toFixed(1)}" y1="${(cy - 3).toFixed(1)}" x2="${xLo.toFixed(1)}" y2="${(cy + 3).toFixed(1)}" stroke="${col}" stroke-width="1.3"/>
-        <line x1="${xHi.toFixed(1)}" y1="${(cy - 3).toFixed(1)}" x2="${xHi.toFixed(1)}" y2="${(cy + 3).toFixed(1)}" stroke="${col}" stroke-width="1.3"/>
+        ${whiskersSvg}
         <circle cx="${xPt.toFixed(1)}" cy="${cy.toFixed(1)}" r="${sig ? '3.6' : '2.8'}" fill="${col}" stroke="#ffffff" stroke-width="0.9"/>
         <text x="${padL + pw + 6}" y="${(cy + 3.2).toFixed(1)}" font-size="8.8" font-family="monospace" font-weight="${sig ? '700' : '400'}" fill="${col}">${(r.lfc >= 0 ? '+' : '') + r.lfc.toFixed(2)} <tspan fill="#64748b">${pStars}</tspan></text>
       </g>`;
@@ -4819,6 +4875,58 @@ function renderGeneEvidenceCard(g, det) {
   const card = document.getElementById('exp-evidence-card');
   if (!card) return;
   const blocks = [];
+
+  // 0. UniProt Biochemistry, Molecule Processing & Curated PubMed Literature (v1.5.0)
+  if (det.biochem) {
+    const bc = det.biochem;
+    const bioItems = [];
+    if (g.EC_Number || bc.rhea) {
+      const rheaPills = bc.rhea
+        ? String(bc.rhea).split(';').map(x => x.trim()).filter(Boolean).map(rh => {
+            const rhNum = rh.replace(/^RHEA:/i, '');
+            return `<a class="xref-pill" href="https://www.rhea-db.org/rhea/${encodeURIComponent(rhNum)}" target="_blank" rel="noopener">${esc(rh)} &nearr;</a>`;
+          }).join(' ')
+        : '';
+      bioItems.push(`<div><strong>Enzyme / Reaction IDs:</strong> ${g.EC_Number ? `<span class="pill pill-info mono">EC ${esc(g.EC_Number)}</span> ` : ''}${rheaPills || '<span class="meta-note">No Rhea ID assigned</span>'}</div>`);
+    }
+    if (bc.cat) bioItems.push(`<div><strong>Catalytic Activity:</strong> ${esc(bc.cat)}</div>`);
+    if (bc.cof) bioItems.push(`<div><strong>Cofactors:</strong> ${esc(bc.cof)}</div>`);
+    if (bc.path) bioItems.push(`<div><strong>Metabolic Pathway:</strong> ${esc(bc.path)}</div>`);
+    if (bc.sub) bioItems.push(`<div><strong>Subunit Stoichiometry:</strong> ${esc(bc.sub)}</div>`);
+    if (bc.reg) bioItems.push(`<div><strong>Activity Regulation:</strong> ${esc(bc.reg)}</div>`);
+    if (bc.ptm) bioItems.push(`<div><strong>Post-Translational Notes:</strong> ${esc(bc.ptm)}</div>`);
+    if (bc.proc) bioItems.push(`<div><strong>Molecule Processing &amp; Topology Spans:</strong> <span class="mono" style="font-size:0.74rem;">${esc(bc.proc)}</span></div>`);
+
+    const metaPills = [];
+    if (bc.rev) metaPills.push(`<span class="pill ${bc.rev === 'reviewed' ? 'pill-ok' : 'pill-neutral'}">${bc.rev === 'reviewed' ? 'UniProt Swiss-Prot Reviewed' : 'UniProt TrEMBL'}</span>`);
+    if (bc.mass) metaPills.push(`<span class="pill pill-neutral mono">${Number(bc.mass).toLocaleString()} Da</span>`);
+    if (bc.ncbi_url) metaPills.push(`<a class="xref-pill" href="${escAttr(bc.ncbi_url)}" target="_blank" rel="noopener">NCBI RefSeq Protein &nearr;</a>`);
+    if (bc.ipr_url) metaPills.push(`<a class="xref-pill" href="${escAttr(bc.ipr_url)}" target="_blank" rel="noopener">InterPro Entry &nearr;</a>`);
+    if (bc.str_url) metaPills.push(`<a class="xref-pill" href="${escAttr(bc.str_url)}" target="_blank" rel="noopener">STRING Network &nearr;</a>`);
+
+    const pmidList = bc.pmids ? String(bc.pmids).split(';').map(s => s.trim()).filter(Boolean) : [];
+    const pmidPills = pmidList.map(pm =>
+      `<a class="xref-pill" href="https://pubmed.ncbi.nlm.nih.gov/${encodeURIComponent(pm)}/" target="_blank" rel="noopener">PMID ${esc(pm)} &nearr;</a>`
+    ).join(' ');
+    const pmSearchBtn = bc.pm_url
+      ? `<a class="xref-pill" style="border-color:var(--accent);color:var(--accent);font-weight:600;" href="${escAttr(bc.pm_url)}" target="_blank" rel="noopener">Search All Locus Papers on PubMed &nearr;</a>`
+      : '';
+
+    blocks.push(`<div style="background:var(--canvas);border:1px solid var(--line-soft);border-radius:10px;padding:11px 13px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:7px;">
+        <h3 style="font-size:0.88rem;margin:0;">Biochemistry, Molecule Processing &amp; Curated PubMed Literature</h3>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;">${metaPills.join('')}</div>
+      </div>
+      <div style="font-size:0.77rem;color:var(--ink-2);display:flex;flex-direction:column;gap:5px;line-height:1.48;">
+        ${bioItems.length ? bioItems.join('') : '<div class="meta-note">No curated catalytic reaction or post-translational processing cleave span recorded in UniProtKB for this K96243 locus.</div>'}
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px;padding-top:6px;border-top:1px dashed var(--line-soft);">
+          <strong style="font-size:0.75rem;color:var(--ink);">PubMed Literature (${bc.n_pm ? `${bc.n_pm} locus-specific` : 'K96243 reference'}):</strong>
+          ${pmidPills}
+          ${pmSearchBtn}
+        </div>
+      </div>
+    </div>`);
+  }
 
   // 1. Prime MM-GBSA / Glide SP poses for this gene
   const mmRows = ((D.selectivity && D.selectivity.mmgbsa) || []).filter(r => r.Gene === g.Gene);
@@ -5032,10 +5140,24 @@ function renderGeneDeepExpression(autoPickPartner = false) {
     yLabel: `${partner.Symbol || partner.Gene} (${partner.Gene}) log₂(TPM + 1)`
   });
 
-  // Clip OLS regression segment to [0, xMax] x [0, yMax]
-  const rx0 = 0, ry0 = Math.max(0, Math.min(yMax, reg.intercept));
-  const rx1 = xMax, ry1 = Math.max(0, Math.min(yMax, reg.slope * xMax + reg.intercept));
-  const regLine = `<line x1="${sx(rx0).toFixed(1)}" y1="${sy(ry0).toFixed(1)}" x2="${sx(rx1).toFixed(1)}" y2="${sy(ry1).toFixed(1)}" stroke="#111315" stroke-width="1.8" stroke-dasharray="5,3"/>`;
+  // Exact geometric clipping of OLS regression line y = reg.slope * x + reg.intercept to [0, xMax] x [0, yMax]
+  const clipPts = [];
+  const addClipPt = (px, py) => {
+    if (px >= -1e-6 && px <= xMax + 1e-6 && py >= -1e-6 && py <= yMax + 1e-6) {
+      const cx = Math.max(0, Math.min(xMax, px)), cy = Math.max(0, Math.min(yMax, py));
+      if (!clipPts.some(q => Math.hypot(q[0] - cx, q[1] - cy) < 1e-4)) clipPts.push([cx, cy]);
+    }
+  };
+  addClipPt(0, reg.intercept);
+  addClipPt(xMax, reg.slope * xMax + reg.intercept);
+  if (Math.abs(reg.slope) > 1e-12) {
+    addClipPt((0 - reg.intercept) / reg.slope, 0);
+    addClipPt((yMax - reg.intercept) / reg.slope, yMax);
+  }
+  clipPts.sort((a, b) => a[0] - b[0]);
+  const regLine = clipPts.length >= 2
+    ? `<line x1="${sx(clipPts[0][0]).toFixed(1)}" y1="${sy(clipPts[0][1]).toFixed(1)}" x2="${sx(clipPts[clipPts.length - 1][0]).toFixed(1)}" y2="${sy(clipPts[clipPts.length - 1][1]).toFixed(1)}" stroke="#111315" stroke-width="1.8" stroke-dasharray="5,3"/>`
+    : '';
 
   const dots = samples.map((s, i) => {
     const col = COND_COLORS[s.Study_Class] || '#00709b';
@@ -5252,6 +5374,7 @@ function renderFullGeneCatalogue() {
     const g = GENES[i];
     if (f === 'Top' && g.Target_Tier !== 'Top') continue;
     if (f === 'Strong' && g.Target_Tier !== 'Strong') continue;
+    if (f === 'Moderate' && g.Target_Tier !== 'Moderate') continue;
     if (f === 'ESS' && g.essential !== 1) continue;
     if (f === 'VIR' && g.Is_Virulence !== 1) continue;
     if (f === 'AMR' && g.Is_AMR !== 1) continue;
@@ -5338,7 +5461,8 @@ function renderSampleAtlas() {
     overlayArr = getGeneSampleLog2Tpm(overlayGene.Gene);
   }
 
-  const isCont = ['Secretion','Stress','Transport','Motility'].includes(colBy) || (colBy === 'GENE_TPM' && Boolean(overlayArr));
+  const isCont = ['Secretion','Stress','Transport','Membrane','Motility','Regulation'].includes(colBy) || (colBy === 'GENE_TPM' && Boolean(overlayArr));
+  const unquantGeneOverlay = (colBy === 'GENE_TPM' && !overlayArr);
   let cMin = 0, cMax = 1;
   const catColors = {};
   if (colBy === 'GENE_TPM' && overlayArr) {
@@ -5347,7 +5471,7 @@ function renderSampleAtlas() {
   } else if (isCont) {
     const cv = filt.map(s => Number(s[colBy] || 0));
     cMin = Math.min(...cv); cMax = Math.max(...cv, cMin + 0.01);
-  } else {
+  } else if (!unquantGeneOverlay) {
     const cats = Array.from(new Set(filt.map(s => String(s[colBy] || 'Other')))).sort();
     cats.forEach((c, idx) => {
       catColors[c] = colBy === 'Study_Class' ? (COND_COLORS[c] || CLUSTER_PALETTE[idx % 12])
@@ -5365,6 +5489,9 @@ function renderSampleAtlas() {
       const gv = overlayArr[sampleIdxById.get(s.Sample_ID)] || 0;
       fill = viridisColor((gv - cMin) / (cMax - cMin || 1));
       extraTip = `${overlayGene.Symbol || overlayGene.Gene} log₂(TPM+1): ${gv.toFixed(2)} (TPM ${(Math.pow(2, gv) - 1).toFixed(1)})`;
+    } else if (unquantGeneOverlay) {
+      fill = '#cbd5e1';
+      extraTip = `${overlayGene ? overlayGene.Gene : 'Selected locus'}: unquantified non-coding locus`;
     } else if (isCont) {
       const f = (Number(s[colBy] || 0) - cMin) / (cMax - cMin);
       fill = viridisColor(f);
@@ -5434,8 +5561,10 @@ function renderSampleAtlas() {
   attachSvgHud('sample-umap-wrap', `BPS_Sample_${coordMode.toUpperCase()}`, '212-Run Sample Transcriptome Manifold');
 
   const legEl = document.getElementById('sample-umap-legend');
-  if (colBy === 'GENE_TPM' && overlayGene) {
+  if (colBy === 'GENE_TPM' && overlayGene && overlayArr) {
     legEl.innerHTML = `<span><strong>${esc(overlayGene.Symbol || overlayGene.Gene)} (${esc(overlayGene.Gene)}) Expression Overlay:</strong> 0.0 &rarr; ${cMax.toFixed(2)} log₂(TPM+1)</span><span class="meta-note">${filt.length} runs plotted</span>`;
+  } else if (unquantGeneOverlay) {
+    legEl.innerHTML = `<span><strong>${esc(overlayGene ? overlayGene.Gene : 'Locus')} Overlay:</strong> Selected non-coding/unquantified locus has no RNA-seq TPM vector</span><span class="meta-note">${filt.length} runs plotted</span>`;
   } else if (isCont) {
     legEl.innerHTML = `<span><strong>${esc(colBy)} VST Activity:</strong> ${cMin.toFixed(2)} &rarr; ${cMax.toFixed(2)}</span><span class="meta-note">${filt.length} runs plotted</span>`;
   } else {
@@ -5749,7 +5878,7 @@ function renderAdaptiveAxes() {
     <td>${esc(r.Comparison)}</td><td><strong>${esc(r.Axis)}</strong></td>
     <td class="mono">${num(r.Mean_A,2)}</td><td class="mono">${num(r.Mean_B,2)}</td>
     <td class="mono" data-sort="${r.Delta || 0}" style="color:${(r.Delta||0)>=0?'var(--crimson)':'var(--accent)'};font-weight:600;">${(r.Delta>=0?'+':'') + num(r.Delta,2)}</td>
-    <td class="mono" data-sort="${r.FDR || 1}">${sci(r.FDR)}</td>
+    <td class="mono" data-sort="${r.FDR ?? 1}">${sci(r.FDR)}</td>
   </tr>`).join('');
 }
 
@@ -5947,7 +6076,8 @@ function renderDePlot() {
     const g = GENES[i];
     const arr = OM.de_by_gene[g.Gene];
     if (!arr) continue;
-    const bm = arr[0] || 1;
+    const bmArr = OM.de_bm_by_gene && OM.de_bm_by_gene[g.Gene];
+    const bm = (bmArr && bmArr[cIdx] !== null && bmArr[cIdx] !== undefined) ? bmArr[cIdx] : (arr[0] || 1);
     const lfc = arr[1 + cIdx * 2];
     const nlp = arr[2 + cIdx * 2];
     if (lfc === null || nlp === null) continue;
@@ -6249,7 +6379,7 @@ function renderGseaExplorer() {
       const y = padT + i * bH;
       const xVal = sx(r.NES);
       const bx = Math.min(midX, xVal), bw = Math.max(2, Math.abs(xVal - midX));
-      const col = r.FDR < 0.25 ? (r.NES >= 0 ? '#c5221f' : '#00709b') : '#94a3b8';
+      const col = (r.FDR !== null && r.FDR !== undefined && r.FDR < 0.25) ? (r.NES >= 0 ? '#c5221f' : '#00709b') : '#94a3b8';
       const idx = rows.indexOf(r);
       const valX = r.NES >= 0 ? (xVal + 4) : (xVal - 4);
       const valAnc = r.NES >= 0 ? 'start' : 'end';
@@ -6415,14 +6545,14 @@ function renderModuleOraTable() {
   const gs = document.getElementById('mod-ora-set').value;
   const kRows = mo.kegg.filter(r => r.gene_set === gs).map(r => ({ db: 'KEGG', name: `${r.pathway_id}: ${r.pathway_name}`, short: r.pathway_name, k: r.k_overlap, M: r.n_term, fdr: r.FDR }));
   const gRows = mo.go.filter(r => r.gene_set === gs).map(r => ({ db: `GO:${r.aspect}`, name: `${r.GO_ID}: ${r.GO_term}`, short: r.GO_term, k: r.k_overlap, M: r.n_term, fdr: r.FDR }));
-  const all = [...kRows, ...gRows].sort((a, b) => (a.fdr || 1) - (b.fdr || 1));
+  const all = [...kRows, ...gRows].sort((a, b) => (a.fdr ?? 1) - (b.fdr ?? 1));
 
   // Render Top 10 Enriched Terms ORA Dot-Plot SVG
   const dpWrap = document.getElementById('mod-ora-dotplot-wrap');
   if (dpWrap) {
     const top10 = all.slice(0, 10);
     if (top10.length) {
-      const nlps = top10.map(r => -Math.log10(Math.max(1e-30, r.fdr || 1)));
+      const nlps = top10.map(r => -Math.log10(Math.max(1e-30, r.fdr ?? 1)));
       const xMax = Math.max(3, Math.ceil(Math.max(...nlps) * 1.12));
       const W = 580, rH = 22, padL = 225, padR = 26, padT = 24, padB = 36;
       const pw = W - padL - padR, ph = top10.length * rH, H = padT + ph + padB;
@@ -6433,7 +6563,7 @@ function renderModuleOraTable() {
       const xSig = sx(1.301);
       const dots = top10.map((r, i) => {
         const cy = padT + (i + 0.5) * rH;
-        const nlp = -Math.log10(Math.max(1e-30, r.fdr || 1));
+        const nlp = -Math.log10(Math.max(1e-30, r.fdr ?? 1));
         const cx = sx(nlp);
         const rad = Math.max(4, Math.min(9.5, 2.5 + Math.sqrt(r.k || 1) * 1.1));
         const col = r.db === 'KEGG' ? '#00709b' : '#c5221f';
@@ -6463,7 +6593,7 @@ function renderModuleOraTable() {
     <td><span class="pill ${r.db==='KEGG'?'pill-info':'pill-neutral'}">${esc(r.db)}</span></td>
     <td>${esc(r.name)}</td>
     <td class="mono" data-sort="${r.k}">${r.k} / ${r.M}</td>
-    <td class="mono" data-sort="${r.fdr}">${sci(r.fdr)}</td>
+    <td class="mono" data-sort="${r.fdr ?? 1}">${sci(r.fdr)}</td>
   </tr>`).join('');
 }
 
@@ -6932,7 +7062,7 @@ function renderIslandsAndSpecies() {
     { lbl: 'B. mallei ATCC 23344 Orthologs', cnt: nBm, col: '#00709b' },
     { lbl: `B. thailandensis E264 RBH (med ${medBtId}% id)`, cnt: nBt, col: '#0d9488' },
     { lbl: 'Pathogenicity Candidates (Bm+ / Bt−)', cnt: nPath, col: '#c5221f' },
-    { lbl: 'Broad-Spectrum Conserved (4/4 spp.)', cnt: nBroad, col: '#7c3aed' },
+    { lbl: 'Broad-Spectrum Conserved (≥3/4 spp.)', cnt: nBroad, col: '#7c3aed' },
   ];
   const consCards = consItems.map((it, idx) => {
     const bx = 12 + idx * 240;
@@ -7541,17 +7671,18 @@ function renderCliffModeTable() {
   const ep = document.getElementById('qsar-ep-sel').value;
   const qsar = D.qsar || {};
   const box = document.getElementById('cliff-table-container');
+  const fmtFold = v => (v === null || v === undefined) ? '—' : (v < 0.1 ? sci(v) : num(v, v < 1 ? 2 : 1));
   if (cliffMode === 'sali') {
-    const rows = (qsar.sali_cliffs || []).filter(r => !ep || r.Endpoint === ep || (qsar.sali_cliffs || []).filter(x => x.Endpoint === ep).length === 0);
+    const rows = (qsar.sali_cliffs || []).filter(r => !ep || r.Endpoint === ep);
     if (rows[0]) renderCliffPair2D(rows[0], 'sali');
     box.innerHTML = `<table id="sali-tbl">
       <thead><tr><th>Endpoint</th><th>Compound 1</th><th>Compound 2</th><th>&Delta;Act</th><th>Tanimoto</th><th data-term="sali_cliff">SALI</th></tr></thead>
-      <tbody>${rows.map((r, i) => `<tr class="clickable" onclick="renderCliffPair2D(D.qsar.sali_cliffs[${(qsar.sali_cliffs||[]).indexOf(r)}],'sali')">
+      <tbody>${rows.map(r => `<tr class="clickable" onclick="renderCliffPair2D(D.qsar.sali_cliffs[${(qsar.sali_cliffs||[]).indexOf(r)}],'sali')">
         <td class="mono">${esc(r.Endpoint)}</td><td class="mono">${esc(r.Compound_1)}</td><td class="mono">${esc(r.Compound_2)}</td>
         <td class="mono">${num(r.Delta_Activity,2)}</td><td class="mono">${num(r.Similarity,3)}</td><td class="mono"><strong>${num(r.SALI,1)}</strong></td>
       </tr>`).join('')}</tbody></table>`;
   } else if (cliffMode === 'mmpa') {
-    const rows = (qsar.mmpa_pairs || []).filter(r => !ep || r.Endpoint === ep || (qsar.mmpa_pairs || []).filter(x => x.Endpoint === ep).length === 0);
+    const rows = (qsar.mmpa_pairs || []).filter(r => !ep || r.Endpoint === ep);
     if (rows[0]) renderCliffPair2D(rows[0], 'mmpa');
     box.innerHTML = `<table id="mmpa-tbl">
       <thead><tr><th>Endpoint</th><th>Pair</th><th>Transformation (R1 &rarr; R2)</th><th>&Delta;Act</th><th>Fold</th></tr></thead>
@@ -7559,7 +7690,7 @@ function renderCliffModeTable() {
         <td class="mono">${esc(r.Endpoint)}</td><td class="mono">${esc(r.Compound_1)} &rarr; ${esc(r.Compound_2)}</td>
         <td class="mono" style="font-size:0.72rem;">${esc(r.Transformation)}</td>
         <td class="mono" style="color:${(r.Delta_Activity||0)>=0?'var(--emerald)':'var(--crimson)'};">${(r.Delta_Activity>=0?'+':'')+num(r.Delta_Activity,2)}</td>
-        <td class="mono">${num(r.Fold_Change,1)}&times;</td>
+        <td class="mono">${fmtFold(r.Fold_Change)}&times;</td>
       </tr>`).join('')}</tbody></table>`;
   } else {
     const bio = qsar.chembl_bio || [];
@@ -7579,9 +7710,10 @@ function renderCliffPair2D(item, mode) {
   if (!item) return;
   const svg1 = CHEM2D[item.Compound_1] || '<div class="meta-note">2D structure on ChEMBL</div>';
   const svg2 = CHEM2D[item.Compound_2] || '<div class="meta-note">2D structure on ChEMBL</div>';
+  const fmtFold = v => (v === null || v === undefined) ? '—' : (v < 0.1 ? sci(v) : num(v, v < 1 ? 2 : 1));
   const midInfo = mode === 'sali'
     ? `<div style="text-align:center;"><span class="pill pill-bad">SALI ${num(item.SALI, 1)}</span><div class="mono" style="font-size:0.74rem;margin-top:4px;">&Delta;pAct = ${num(item.Delta_Activity, 2)}<br>Tanimoto = ${num(item.Similarity, 3)}</div></div>`
-    : `<div style="text-align:center;"><span class="pill pill-info">MMPA ${num(item.Fold_Change, 1)}&times;</span><div class="mono" style="font-size:0.71rem;margin-top:4px;">${esc((item.Transformation || '').slice(0, 28))}<br>&Delta;cLogP ${num(item.Delta_cLogP, 2)}</div></div>`;
+    : `<div style="text-align:center;"><span class="pill pill-info">MMPA ${fmtFold(item.Fold_Change)}&times;</span><div class="mono" style="font-size:0.71rem;margin-top:4px;">${esc((item.Transformation || '').slice(0, 28))}<br>&Delta;cLogP ${num(item.Delta_cLogP, 2)}</div></div>`;
 
   document.getElementById('cliff-2d-pair-view').innerHTML = `<div class="cliff-pair-box">
     <div style="text-align:center;">
@@ -7714,6 +7846,39 @@ function renderClinMatrixMode(mode, btn) {
   if (!box) return;
   const clin = D.clinical || {};
 
+  if (clinMatrixMode === 'fda') {
+    const fdaRows = clin.openfda_labels || [];
+    const mcSet = new Set((clin.medchem || []).map(x => String(x.compound || '').toLowerCase()));
+    box.innerHTML = `<table id="clin-fda-tbl">
+      <thead>
+        <tr>
+          <th class="sortable" onclick="sortTableBy('clin-fda-tbl',0,'str')">Drug / Brands</th>
+          <th>Atlas Role</th>
+          <th>NDA / Route</th>
+          <th>Boxed Warning</th>
+          <th>FDA Indications &amp; Microbiology Summary</th>
+          <th>Top FAERS Adverse Events</th>
+          <th>DailyMed</th>
+        </tr>
+      </thead>
+      <tbody>${fdaRows.map(r => {
+        const baseName = String(r.compound || '').split(' (')[0].replace(/\s+/g, '_');
+        const canSelect = mcSet.has(String(r.compound || '').toLowerCase()) || mcSet.has(baseName.toLowerCase());
+        const targetName = mcSet.has(String(r.compound || '').toLowerCase()) ? r.compound : baseName;
+        return `<tr class="${canSelect ? 'clickable' : ''}" ${canSelect ? `onclick="selectClinicalDrug('${escAttr(targetName)}')"` : ''}>
+          <td><strong>${esc(r.compound)}</strong>${r.brand_names ? `<div class="meta-note">${esc(smartTrunc(r.brand_names, 42))}</div>` : ''}</td>
+          <td style="font-size:0.74rem;">${esc(r.drug_role || '—')}</td>
+          <td class="mono" style="font-size:0.72rem;">${esc(r.application_number || 'SPL')}<div class="meta-note">${esc(smartTrunc(r.route || '', 26))}</div></td>
+          <td>${r.has_boxed_warning ? `<span class="pill pill-bad" title="${escAttr(smartTrunc(r.boxed_warning || '', 240))}">Boxed Warning</span>` : '<span class="pill pill-ok">No Boxed</span>'}</td>
+          <td style="font-size:0.73rem;">${esc(smartTrunc(r.microbiology_summary || r.indications_and_usage || '', 130))}</td>
+          <td style="font-size:0.72rem;">${esc(smartTrunc(r.faers_top5_reactions || '—', 110))}</td>
+          <td class="mono">${r.dailymed_url ? `<a href="${escAttr(r.dailymed_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation();">SPL &nearr;</a>` : '—'}</td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table>`;
+    return;
+  }
+
   if (clinMatrixMode === 'mic') {
     const mics = clin.whole_cell_mics || [];
     box.innerHTML = `<table id="clin-mic-tbl">
@@ -7824,9 +7989,20 @@ function selectClinicalDrug(cmpdName, skipGalleryRefresh = false) {
   const m = (clin.medchem || []).find(x => x.compound.toLowerCase() === cmpdName.toLowerCase()) || {};
   const qp = (clin.qikprop || []).find(x => x.compound.toLowerCase() === cmpdName.toLowerCase());
   const fda = (clin.fda || []).find(x => (x.compound || '').toLowerCase() === cmpdName.toLowerCase() || (x.atlas_drug || '').toLowerCase() === cmpdName.toLowerCase());
+  const cmpHuman = String(m.compound || cmpdName || '').replace(/_/g, ' ').toLowerCase();
+  const fdaLbl = (clin.openfda_labels || []).find(x => {
+    const c = String(x.compound || '').toLowerCase();
+    return c === cmpHuman || c.startsWith(cmpHuman + ' ') || cmpHuman.startsWith(c + ' ');
+  });
   const cw = (clin.chembl_warnings || []).find(x => (x.compound || '').toLowerCase() === cmpdName.toLowerCase());
   const linkedGenes = (clin.gene_drugs || []).filter(g => (g.drug || '').toLowerCase() === cmpdName.toLowerCase());
   const svg = CHEM2D[m.compound || cmpdName] || '';
+
+  const isApprovedDrug = Boolean(fdaLbl || (cw && Number(cw.max_phase || 0) >= 4));
+  const hasBoxed = Boolean((fdaLbl && fdaLbl.has_boxed_warning) || (cw && cw.black_box_warning));
+  const boxedBadge = isApprovedDrug
+    ? (hasBoxed ? '<span class="pill pill-bad">US Boxed Warning</span>' : '<span class="pill pill-ok">No US Boxed Warning</span>')
+    : '<span class="pill pill-neutral">Preclinical / Not FDA-Approved</span>';
 
   const renderExpandableText = (label, rawText, maxChars = 220) => {
     if (!rawText) return '';
@@ -7835,6 +8011,16 @@ function selectClinicalDrug(cmpdName, skipGalleryRefresh = false) {
     return `<div><strong>${label}:</strong> ${esc(smartTrunc(txt, maxChars))} <details style="display:inline-block;margin-top:2px;"><summary style="cursor:pointer;color:var(--accent);font-weight:600;font-size:0.73rem;">Show full label text</summary><div style="margin-top:4px;padding:6px 9px;background:var(--canvas);border-radius:6px;border:1px solid var(--line-soft);">${esc(txt)}</div></details></div>`;
   };
 
+  const brandDisp = (fdaLbl && fdaLbl.brand_names) || (fda && fda.trade_names) || '';
+  const fdaMetaStrip = fdaLbl
+    ? `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:5px;">
+        ${fdaLbl.application_number ? `<span class="pill pill-neutral mono">${esc(fdaLbl.application_number)}</span>` : ''}
+        ${fdaLbl.route ? `<span class="pill pill-neutral">${esc(smartTrunc(fdaLbl.route, 34))}</span>` : ''}
+        ${fdaLbl.unii ? `<span class="pill pill-neutral mono">UNII ${esc(fdaLbl.unii)}</span>` : ''}
+        ${fdaLbl.dailymed_url ? `<a class="xref-pill" href="${escAttr(fdaLbl.dailymed_url)}" target="_blank" rel="noopener">DailyMed FDA SPL Label &nearr;</a>` : ''}
+      </div>`
+    : '';
+
   document.getElementById('drug-monograph-card').innerHTML = `
     <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
       ${svg ? `<div style="width:150px;height:115px;border:1px solid var(--line-soft);border-radius:10px;padding:4px;background:#fcfcfd;display:flex;align-items:center;justify-content:center;">${svg}</div>` : ''}
@@ -7842,9 +8028,10 @@ function selectClinicalDrug(cmpdName, skipGalleryRefresh = false) {
         <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
           <h2 style="margin:0;font-size:1.12rem;">${esc(String(m.compound || cmpdName).replace(/_/g, ' '))}</h2>
           ${m.chembl_id ? `<span class="pill pill-info mono">${esc(m.chembl_id)}</span>` : ''}
-          ${cw && cw.black_box_warning ? '<span class="pill pill-bad">US Boxed Warning</span>' : '<span class="pill pill-ok">No Boxed Warning</span>'}
+          ${boxedBadge}
         </div>
-        <div class="meta-note" style="margin-top:3px;">${esc(m.category || '')}${fda && fda.trade_names ? ' · Brands: '+esc(smartTrunc(fda.trade_names, 65)) : ''}</div>
+        <div class="meta-note" style="margin-top:3px;">${esc((fdaLbl && fdaLbl.drug_role) || m.category || '')}${brandDisp ? ' · Brands: '+esc(smartTrunc(brandDisp, 65)) : ''}</div>
+        ${fdaMetaStrip}
         <div class="mono" style="font-size:0.71rem;color:var(--ink-2);margin-top:6px;word-break:break-all;">SMILES: ${esc(m.canonical_smiles || '—')}</div>
       </div>
     </div>
@@ -7860,8 +8047,10 @@ function selectClinicalDrug(cmpdName, skipGalleryRefresh = false) {
     </div>` : ''}
 
     <div style="font-size:0.77rem;color:var(--ink-2);display:flex;flex-direction:column;gap:6px;line-height:1.5;">
-      ${fda && fda.mechanism_of_action ? renderExpandableText('FDA Mechanism', fda.mechanism_of_action, 225) : (cw && cw.mechanism_of_action ? renderExpandableText('ChEMBL Mechanism', cw.mechanism_of_action, 225) : '')}
-      ${fda && fda.fda_indications ? renderExpandableText('FDA Indications', fda.fda_indications, 215) : ''}
+      ${fdaLbl && fdaLbl.boxed_warning ? `<div style="background:#fef2f2;border:1px solid #fecaca;padding:6px 9px;border-radius:6px;color:#991b1b;">${renderExpandableText('Official US FDA Boxed Warning', fdaLbl.boxed_warning, 210)}</div>` : ''}
+      ${(fdaLbl && (fdaLbl.microbiology_summary || fdaLbl.mechanism_of_action)) ? renderExpandableText('openFDA Mechanism & Microbiology', fdaLbl.microbiology_summary || fdaLbl.mechanism_of_action, 230) : (fda && fda.mechanism_of_action ? renderExpandableText('FDA Mechanism', fda.mechanism_of_action, 225) : (cw && cw.mechanism_of_action ? renderExpandableText('ChEMBL Mechanism', cw.mechanism_of_action, 225) : ''))}
+      ${(fdaLbl && fdaLbl.indications_and_usage) ? renderExpandableText('openFDA Indications & Usage', fdaLbl.indications_and_usage, 215) : (fda && fda.fda_indications ? renderExpandableText('FDA Indications', fda.fda_indications, 215) : '')}
+      ${fdaLbl && fdaLbl.faers_top5_reactions ? `<div><strong>openFDA FAERS Top Reported Events:</strong> <span class="mono" style="font-size:0.73rem;">${esc(fdaLbl.faers_top5_reactions)}</span></div>` : ''}
       ${cw && cw.regulatory_warnings ? `<div style="color:var(--crimson);"><strong>Regulatory Safety:</strong> ${esc(cw.regulatory_warnings)}</div>` : ''}
       ${linkedGenes.length ? `<div><strong>K96243 Target-Family Loci (${linkedGenes.length}):</strong> ${linkedGenes.slice(0, 12).map(g => `<a href="#gene=${escAttr(g.Gene)}" onclick="jumpToGene('${escAttr(g.Gene)}');return false;">${esc(g.Symbol || g.Gene)}</a>`).join(', ')}</div>` : ''}
     </div>
@@ -7870,33 +8059,63 @@ function selectClinicalDrug(cmpdName, skipGalleryRefresh = false) {
 
 function renderTrialsAndLit() {
   const clin = D.clinical || {};
-  document.getElementById('trials-tbody').innerHTML = (clin.trials || []).map(t => `<tr>
-    <td class="mono"><a href="${escAttr(t.trial_url)}" target="_blank" rel="noopener"><strong>${esc(t.nct_id)}</strong></a></td>
-    <td>${esc(t.phase)}</td>
-    <td><span class="pill ${t.overall_status==='COMPLETED'?'pill-ok':(t.overall_status==='RECRUITING'?'pill-info':'pill-neutral')}">${esc(t.overall_status)}</span></td>
-    <td class="mono" data-sort="${t.enrollment || 0}">${t.enrollment ? t.enrollment.toLocaleString() : '—'}</td>
-    <td>${esc(t.countries)}</td>
-    <td><strong>${esc(t.matched_atlas_drugs)}</strong></td>
-    <td><strong>${esc(t.brief_title)}</strong><div class="meta-note">${esc(smartTrunc(t.primary_outcome || '', 96))}</div></td>
-  </tr>`).join('');
+  document.getElementById('trials-tbody').innerHTML = (clin.trials || []).map(t => {
+    const scope = t.clinical_scope || 'Melioidosis';
+    const scopeCls = scope === 'Melioidosis' ? 'pill-info' : 'pill-neutral';
+    return `<tr>
+      <td class="mono"><a href="${escAttr(t.trial_url)}" target="_blank" rel="noopener"><strong>${esc(t.nct_id)}</strong> &nearr;</a></td>
+      <td><span class="pill ${scopeCls}">${esc(smartTrunc(scope, 24))}</span></td>
+      <td>${esc(t.phase)}</td>
+      <td><span class="pill ${t.overall_status==='COMPLETED'?'pill-ok':(t.overall_status==='RECRUITING'?'pill-info':'pill-neutral')}">${esc(t.overall_status)}</span></td>
+      <td class="mono" data-sort="${t.enrollment || 0}">${t.enrollment ? t.enrollment.toLocaleString() : '—'}</td>
+      <td>${esc(t.countries || '—')}</td>
+      <td><strong>${esc(t.matched_atlas_drugs || '—')}</strong></td>
+      <td><strong>${esc(t.brief_title)}</strong><div class="meta-note">${esc(smartTrunc(t.primary_outcome || '', 96))}</div></td>
+    </tr>`;
+  }).join('');
+
+  const fdaTbody = document.getElementById('openfda-tbody');
+  if (fdaTbody) {
+    const fq = ((document.getElementById('fda-lbl-q') || {}).value || '').trim().toLowerCase();
+    const fdaRows = (clin.openfda_labels || []).filter(r => {
+      if (!fq) return true;
+      const hay = `${r.compound} ${r.brand_names||''} ${r.drug_role||''} ${r.application_number||''} ${r.route||''} ${r.has_boxed_warning ? 'boxed warning' : ''} ${r.indications_and_usage||''} ${r.microbiology_summary||''} ${r.faers_top5_reactions||''}`.toLowerCase();
+      return hay.includes(fq);
+    });
+    fdaTbody.innerHTML = fdaRows.map(r => `<tr>
+      <td><strong>${esc(r.compound)}</strong>${r.brand_names ? `<div class="meta-note">${esc(smartTrunc(r.brand_names, 42))}</div>` : ''}</td>
+      <td style="font-size:0.74rem;">${esc(r.drug_role || '—')}</td>
+      <td class="mono" style="font-size:0.72rem;">${esc(r.application_number || 'SPL')}<div class="meta-note">${esc(smartTrunc(r.route || '', 26))}</div></td>
+      <td>${r.has_boxed_warning ? `<span class="pill pill-bad" title="${escAttr(smartTrunc(r.boxed_warning || '', 240))}">Boxed Warning</span>` : '<span class="pill pill-ok">No Boxed</span>'}</td>
+      <td style="font-size:0.73rem;">${esc(smartTrunc(r.microbiology_summary || r.indications_and_usage || '', 130))}</td>
+      <td style="font-size:0.72rem;">${esc(smartTrunc(r.faers_top5_reactions || '—', 110))}</td>
+      <td class="mono">${r.dailymed_url ? `<a href="${escAttr(r.dailymed_url)}" target="_blank" rel="noopener">SPL &nearr;</a>` : '—'}</td>
+    </tr>`).join('');
+  }
 
   const litAll = (D.host && D.host.literature) ? D.host.literature : [];
   const catSel = document.getElementById('lit-cat-sel');
   if (catSel.options.length <= 1 && litAll.length) {
     const cats = Array.from(new Set(litAll.map(l => l.topic_category).filter(Boolean))).sort();
-    catSel.innerHTML = '<option value="ALL">All categories (90 papers)</option>' + cats.map(c => `<option value="${escAttr(c)}">${esc(c)}</option>`).join('');
+    catSel.innerHTML = `<option value="ALL">All categories (${litAll.length} papers)</option>` + cats.map(c => `<option value="${escAttr(c)}">${esc(c)}</option>`).join('');
   }
   const cf = catSel.value;
   const q = (document.getElementById('lit-q').value || '').trim().toLowerCase();
-  const filt = litAll.filter(l => (cf === 'ALL' || l.topic_category === cf) && (!q || `${l.title} ${l.first_author} ${l.journal} ${l.matched_entities||''}`.toLowerCase().includes(q)));
+  const filt = litAll.filter(l => (cf === 'ALL' || l.topic_category === cf) && (!q || `${l.pmid||''} ${l.doi||''} ${l.title} ${l.first_author} ${l.journal} ${l.matched_entities||''}`.toLowerCase().includes(q)));
 
-  document.getElementById('lit-tbody').innerHTML = filt.map(l => `<tr>
-    <td class="mono" data-sort="${l.pub_year || 0}">${esc(l.pub_year)}</td>
-    <td class="mono" data-sort="${l.cited_by_count || 0}">${l.cited_by_count ?? 0}</td>
-    <td><span class="pill pill-neutral">${esc(l.topic_category)}</span></td>
-    <td>${esc(l.first_author)} · <em>${esc(l.journal)}</em></td>
-    <td><a href="${escAttr(l.europepmc_url)}" target="_blank" rel="noopener"><strong>${esc(l.title)}</strong></a></td>
-  </tr>`).join('');
+  document.getElementById('lit-tbody').innerHTML = filt.map(l => {
+    const pmUrl = l.pubmed_url || (l.pmid ? `https://pubmed.ncbi.nlm.nih.gov/${encodeURIComponent(l.pmid)}/` : l.europepmc_url);
+    const doiHtml = l.doi ? `<div class="meta-note"><a href="https://doi.org/${encodeURIComponent(l.doi)}" target="_blank" rel="noopener">DOI &nearr;</a></div>` : '';
+    const entHtml = l.matched_entities ? `<div class="meta-note">Entities: ${esc(smartTrunc(l.matched_entities, 78))}</div>` : '';
+    return `<tr>
+      <td class="mono" data-sort="${l.pub_year || 0}">${esc(l.pub_year)}</td>
+      <td class="mono">${l.pmid ? `<a href="${escAttr(pmUrl)}" target="_blank" rel="noopener"><strong>PMID ${esc(l.pmid)}</strong> &nearr;</a>` : '—'}${doiHtml}</td>
+      <td class="mono" data-sort="${l.cited_by_count || 0}">${l.cited_by_count ?? 0}</td>
+      <td><span class="pill pill-neutral">${esc(l.topic_category)}</span></td>
+      <td>${esc(l.first_author)} · <em>${esc(l.journal)}</em></td>
+      <td><a href="${escAttr(pmUrl)}" target="_blank" rel="noopener"><strong>${esc(l.title)}</strong></a>${entHtml}</td>
+    </tr>`;
+  }).join('');
 }
 
 function renderHostHdtView() {
@@ -7975,20 +8194,36 @@ function renderHostHdtView() {
 }
 
 /* Client-Side Batch Signature Triage + Exact Log-Factorial Hypergeometric ORA */
-const LOG_FACT = new Float64Array(6500);
-for (let i = 2; i < LOG_FACT.length; i++) LOG_FACT[i] = LOG_FACT[i - 1] + Math.log(i);
+const LOG_FACT = [0, 0];
+function ensureLogFact(maxN) {
+  while (LOG_FACT.length <= maxN) {
+    const i = LOG_FACT.length;
+    LOG_FACT.push(LOG_FACT[i - 1] + Math.log(i));
+  }
+}
+ensureLogFact(6500);
 function logChoose(n, k) {
   if (k < 0 || k > n) return -Infinity;
+  ensureLogFact(n);
   return LOG_FACT[n] - LOG_FACT[k] - LOG_FACT[n - k];
 }
 function exactHypergeomTail(k, M, n, N = 6425) {
   if (k <= 0) return 1.0;
   const maxI = Math.min(n, M);
+  if (k > maxI) return 0.0;
+  ensureLogFact(N);
   const denom = logChoose(N, n);
-  let sumP = 0.0;
+  const logTerms = [];
+  let maxLog = -Infinity;
   for (let i = k; i <= maxI; i++) {
-    sumP += Math.exp(logChoose(M, i) + logChoose(N - M, n - i) - denom);
+    const lt = logChoose(M, i) + logChoose(N - M, n - i) - denom;
+    logTerms.push(lt);
+    if (lt > maxLog) maxLog = lt;
   }
+  if (!Number.isFinite(maxLog)) return 0.0;
+  let acc = 0.0;
+  for (let j = 0; j < logTerms.length; j++) acc += Math.exp(logTerms[j] - maxLog);
+  const sumP = Math.exp(maxLog + Math.log(acc));
   return Math.min(1.0, Math.max(0.0, sumP));
 }
 
@@ -8150,7 +8385,7 @@ function exportBatchNotebook() {
     cells: [
       {
         cell_type: 'markdown', metadata: {},
-        source: ['# BPS Transcriptome Atlas (v1.4.0) — Reproducible Gene Signature Verification\n',
+        source: ['# BPS Transcriptome Atlas (v1.5.0) — Reproducible Gene Signature Verification\n',
                  'Auto-generated client-side verification notebook querying the static REST JSON v1 API.']
       },
       {
@@ -8233,7 +8468,20 @@ function getSqlVirtualTable(name) {
   if (t === 'chembl_bioactivities') return (D.qsar && D.qsar.chembl_bio) || [];
   if (t === 'medchem_descriptors') return (D.clinical && D.clinical.medchem) || [];
   if (t === 'schrodinger_admet') return (D.clinical && D.clinical.qikprop) || [];
+  if (t === 'openfda_drug_labels') return (D.clinical && D.clinical.openfda_labels) || [];
   if (t === 'clinical_trials') return (D.clinical && D.clinical.trials) || [];
+  if (t === 'gene_biochemistry_xrefs') {
+    return GENES.map(g => {
+      const bc = (D.details && D.details[g.Gene] && D.details[g.Gene].biochem) || {};
+      return {
+        Gene: g.Gene, Legacy_Locus: g.Legacy || null, Symbol: g.Symbol || null, UniProt: g.UniProt || null,
+        Reviewed_Status: bc.rev || null, Mass_Da: bc.mass ?? null, EC_Number: g.EC_Number || null,
+        Rhea_IDs: bc.rhea || null, Catalytic_Activity: bc.cat || null, Cofactors: bc.cof || null,
+        Metabolic_Pathway: bc.path || null, Processing_Summary: bc.proc || null,
+        Curated_PMIDs: bc.pmids || null, N_Locus_Specific_PMIDs: bc.n_pm ?? 0, PubMed_Search_URL: bc.pm_url || null
+      };
+    });
+  }
   if (t === 'host_directed_targets') return (D.host && D.host.hdt_targets) || [];
   if (t === 'host_reactome_pathways') return (D.host && D.host.reactome) || [];
   if (t === 'curated_literature') return (D.host && D.host.literature) || [];
@@ -8251,6 +8499,8 @@ function evalSimpleSqlCond(row, condStr) {
     if (!p) continue;
     let m = p.match(/^([A-Za-z0-9_]+)\s+IS\s+NOT\s+NULL$/i);
     if (m) { if (row[m[1]] === null || row[m[1]] === undefined || row[m[1]] === '') return false; continue; }
+    m = p.match(/^([A-Za-z0-9_]+)\s+IS\s+NULL$/i);
+    if (m) { if (row[m[1]] !== null && row[m[1]] !== undefined && row[m[1]] !== '') return false; continue; }
     m = p.match(/^([A-Za-z0-9_]+)\s+LIKE\s+'([^']*)'$/i);
     if (m) {
       const needle = m[2].replace(/%/g, '').toLowerCase();
@@ -8258,7 +8508,7 @@ function evalSimpleSqlCond(row, condStr) {
       continue;
     }
     m = p.match(/^([A-Za-z0-9_]+)\s*(>=|<=|!=|<>|=|>|<)\s*(.+)$/);
-    if (!m) continue;
+    if (!m) return false;
     const col = m[1], op = m[2];
     let rhsRaw = m[3].trim();
     const isStr = (rhsRaw.startsWith("'") && rhsRaw.endsWith("'")) || (rhsRaw.startsWith('"') && rhsRaw.endsWith('"'));
@@ -8287,9 +8537,13 @@ function runClientSqlQuery() {
     return;
   }
   const [, selPart, tblName, wherePart, orderCol, orderDir, limStr] = m;
+  if (wherePart && /\b(?:OR|IN|BETWEEN)\b/i.test(wherePart.replace(/'[^']*'/g, ''))) {
+    statusEl.innerHTML = '<span style="color:var(--crimson);">Client-side SQL console supports conjunctive <code>AND</code> predicates (<code>=, !=, &lt;, &gt;, &lt;=, &gt;=, LIKE, IS [NOT] NULL</code>); download <code>bps_transcriptome.db</code> for full SQLite <code>OR / IN / JOIN</code> queries.</span>';
+    return;
+  }
   const src = getSqlVirtualTable(tblName);
   if (!src) {
-    statusEl.innerHTML = `<span style="color:var(--crimson);">Table <code>${esc(tblName)}</code> is not bundled in client memory (download <code>bps_transcriptome.db</code> for arbitrary 86-table joins, or query <code>genes</code>, <code>samples</code>, <code>studies</code>, <code>schrodinger_mmgbsa_selectivity</code>, <code>qsar_model_benchmarks</code>, <code>sali_activity_cliffs</code>, <code>medchem_descriptors</code>, <code>clinical_trials</code>, <code>host_directed_targets</code>, <code>resistance_mutations</code>, <code>variant_annotations</code>, <code>_tables</code>).</span>`;
+    statusEl.innerHTML = `<span style="color:var(--crimson);">Table <code>${esc(tblName)}</code> is not bundled in client memory (download <code>bps_transcriptome.db</code> for arbitrary 88-table joins, or query <code>genes</code>, <code>gene_biochemistry_xrefs</code>, <code>samples</code>, <code>studies</code>, <code>schrodinger_mmgbsa_selectivity</code>, <code>qsar_model_benchmarks</code>, <code>sali_activity_cliffs</code>, <code>medchem_descriptors</code>, <code>openfda_drug_labels</code>, <code>clinical_trials</code>, <code>curated_literature</code>, <code>host_directed_targets</code>, <code>resistance_mutations</code>, <code>variant_annotations</code>, <code>_tables</code>).</span>`;
     return;
   }
   let rows = wherePart ? src.filter(r => evalSimpleSqlCond(r, wherePart)) : [...src];
@@ -8327,18 +8581,19 @@ function exportSqlResultCSV() {
 
 function renderApiAndTables() {
   const eps = [
-    ['api/v1/index.json', 'Release v1.4.0 metadata, denominators & all 86 SQLite table schemas'],
+    ['api/v1/index.json', 'Release v1.5.0 metadata, denominators & all 88 SQLite table schemas'],
     ['api/v1/genes_compact.json', 'Columnar catalogue of all 6,425 K96243 loci + Target Scorecard & TraDIS essentiality'],
-    ['api/v1/genes/BPS_RS26365.json', 'Per-gene static REST endpoint (all 6,425 genes supported: api/v1/genes/{BPS_RS*}.json)'],
+    ['api/v1/genes/BPS_RS26365.json', 'Per-gene static REST endpoint with UniProt biochemistry & PMIDs (all 6,425 genes supported)'],
     ['api/v1/atlas_umap.json', '212 Sample UMAP/PCA + 6 adaptive axes + 18 BioProjects + 3,000 Gene UMAP (12 clusters)'],
-    ['api/v1/de_contrasts.json', 'All 6 DESeq2 contrasts across 6,375 quantified genes (38,250 records)'],
-    ['api/v1/enrichment_gsea.json', '2,904 GSEA results with leading-edge genes + 714 ssGSEA scores + module ORA'],
+    ['api/v1/de_contrasts.json', 'All 6 DESeq2 contrasts across 6,375 quantified genes (38,250 records + per-contrast baseMean)'],
+    ['api/v1/enrichment_gsea.json', '2,904 GSEA results with leading-edge genes + 714 ssGSEA scores + unbiased BH-FDR module ORA'],
     ['api/v1/networks_operons.json', 'Co-expression backbone, TF regulatory edges, 2,052 STRING PPIs & 145 genomic islands'],
     ['api/v1/amr_variants.json', '108 AMR-host dual-role profiles, 18 PubMed resistance mutations & 2,558 coding variants'],
     ['api/v1/selectivity_mmgbsa.json', '115 Prime MM-GBSA & human ATP5F1B evaluations + 18 SiteMap pockets + 333 PDBs'],
-    ['api/v1/qsar_sali.json', '40 QSAR benchmarks, Tukey tiers, 732 predictions, 673 SALI cliffs & 262 MMPA pairs'],
-    ['api/v1/clinical_drugs.json', '13 ClinicalTrials.gov studies, 29 RDKit CNS MPO / eNTRY profiles, QikProp & FDA/ChEMBL'],
-    ['api/v1/host_hdt_lit.json', 'Dual-RNA-seq mouse host transcripts, 32 Open Targets HDTs, 60 Reactome & 90 papers'],
+    ['api/v1/qsar_sali.json', '40 QSAR benchmarks, Tukey tiers, 732 predictions, all 673 SALI cliffs & all 262 MMPA pairs'],
+    ['api/v1/clinical_drugs.json', '23 ClinicalTrials.gov studies, 23 openFDA labels, 29 RDKit CNS MPO / eNTRY & QikProp profiles'],
+    ['api/v1/openfda_labels.json', '23 official US FDA SPL drug labels, NDA/ANDA/BLA metadata, Boxed Warnings, DailyMed & FAERS'],
+    ['api/v1/host_hdt_lit.json', 'Dual-RNA-seq mouse host transcripts, 32 Open Targets HDTs, 60 Reactome & 268 PubMed papers'],
     ['api/v1/BPS_Transcriptome_Atlas_gene_sets.gmt', 'Standard GMT library for GSEA, Enrichr & offline ORA'],
   ];
   document.getElementById('api-endpoints-tbody').innerHTML = eps.map(([u, d]) =>
@@ -8385,6 +8640,8 @@ function initPortal() {
   if (m.qsar_compounds) document.getElementById('kpi-n-qsar').textContent = m.qsar_compounds.toLocaleString();
   if (m.pdb_structures) document.getElementById('kpi-n-pdb').textContent = m.pdb_structures.toLocaleString();
   if (m.clinical_trials) document.getElementById('kpi-n-trials').textContent = m.clinical_trials.toLocaleString();
+  if (m.openfda_labels && document.getElementById('kpi-n-fda')) document.getElementById('kpi-n-fda').textContent = m.openfda_labels.toLocaleString();
+  if (m.curated_papers && document.getElementById('kpi-n-lit')) document.getElementById('kpi-n-lit').textContent = m.curated_papers.toLocaleString();
 
   initTermPopovers();
   renderQuickGenePicker();

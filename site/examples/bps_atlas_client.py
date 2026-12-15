@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zero-dependency Python REST client for BPS Transcriptome Atlas (v1.4.0) static JSON API."""
+"""Zero-dependency Python REST client for BPS Transcriptome Atlas (v1.5.0) static JSON API."""
 import json
 import sys
 import urllib.request

@@ -16,7 +16,7 @@ import pandas as pd
 from scipy.stats import hypergeom
 from statsmodels.stats.multitest import multipletests
 
-PKG = os.path.join(os.getcwd(), "BPS_Transcriptome_Atlas")
+PKG = os.getcwd() if os.path.exists("database/bps_transcriptome.db") else os.path.join(os.getcwd(), "BPS_Transcriptome_Atlas")
 DB = os.path.join(PKG, "database", "bps_transcriptome.db")
 con = sqlite3.connect(DB)
 
@@ -38,7 +38,7 @@ GENERIC_TERMS = {"metabolic pathways", "biosynthesis of secondary metabolites",
                  "2-oxocarboxylic acid metabolism", "fatty acid metabolism",
                  "degradation of aromatic compounds", "biosynthesis of nucleotide sugars"}
 
-def enrich(gene_set, t2g, bg, topn=3):
+def enrich(gene_set, t2g, bg, topn=3, skip_terms=None):
     gs = set(gene_set) & bg
     M, N = len(bg), len(gs)
     if N == 0:
@@ -47,14 +47,19 @@ def enrich(gene_set, t2g, bg, topn=3):
     for term, gns in t2g.items():
         gns = gns & bg
         n = len(gns); k = len(gs & gns)
-        if n < 3 or k < 2:
+        if n < 3:
             continue
-        rows.append((term, k, n, hypergeom.sf(k - 1, M, n, N)))
+        p = 1.0 if k == 0 else float(hypergeom.sf(k - 1, M, n, N))
+        rows.append((term, k, n, p))
     if not rows:
         return []
     df = pd.DataFrame(rows, columns=["term", "k", "n", "p"])
     df["FDR"] = multipletests(df.p, method="fdr_bh")[1]
-    df = df.sort_values("FDR")
+    df = df[df["k"] >= 2].sort_values(["FDR", "p"])
+    if skip_terms:
+        spec = df[~df["term"].str.lower().isin(skip_terms)]
+        if len(spec):
+            df = pd.concat([spec, df[df["term"].str.lower().isin(skip_terms)]], ignore_index=True)
     return [(r.term, int(r.k), int(r.n), float(r.FDR)) for r in df.head(topn).itertuples()]
 
 def top_products(gene_set):
@@ -70,7 +75,7 @@ def summarise(groups, id_col, out_table, desc):
     rows = []
     for cid, gdf in groups:
         gset = set(gdf.Gene)
-        ke = enrich(gset, kg_t2g, kg_bg)
+        ke = enrich(gset, kg_t2g, kg_bg, skip_terms=GENERIC_TERMS)
         ge = enrich(gset, go_t2g, go_bg)
         # Only label a cluster by a function when a SPECIFIC term is significant
         # (FDR < 0.05). Skip KEGG global "catch-all" maps. Otherwise be honest:

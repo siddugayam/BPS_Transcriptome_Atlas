@@ -7,6 +7,7 @@ Then the standard rebuild (DESeq + pipeline + package) regenerates everything fo
 the enlarged 212-sample atlas.   Run from PROJECT ROOT.
 """
 import os, glob, shutil
+import numpy as np
 import pandas as pd
 
 ROOT = os.getcwd()
@@ -20,7 +21,7 @@ nm = pd.read_csv("/tmp/new_meta.csv").set_index("run_accession")
 txts = sorted(glob.glob(os.path.join(NEW, "*.txt")))
 txts = [t for t in txts if not t.endswith(".summary")]
 print(f"new count files: {len(txts)}")
-cols, qc = [], {}
+cols, qc, qc_tot, qc_ass = [], {}, {}, {}
 for t in txts:
     run = os.path.basename(t).replace(".txt", "")
     d = pd.read_csv(t, sep="\t", comment="#")
@@ -29,7 +30,8 @@ for t in txts:
     for ln in open(t + ".summary"):
         if "\t" in ln and not ln.startswith("Status"):
             k, v = ln.split("\t"); s[k] = int(v)
-    tot = sum(s.values()); qc[run] = round(100*s.get("Assigned", 0)/tot, 2) if tot else 0
+    tot = sum(s.values()); qc_tot[run] = tot; qc_ass[run] = s.get("Assigned", 0)
+    qc[run] = round(100*s.get("Assigned", 0)/tot, 2) if tot else 0
 newmat = pd.concat(cols, axis=1).reset_index()
 print(f"new matrix: {newmat.shape}; mean assignment {pd.Series(qc).mean():.1f}%")
 

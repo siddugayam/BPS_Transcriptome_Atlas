@@ -16,6 +16,7 @@ import os
 import pandas as pd
 from rdkit import Chem
 from rdkit.Chem import Descriptors
+from rdkit.Chem.MolStandardize import rdMolStandardize
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 IN_CSV = os.path.join(ROOT, "data", "drug_targets", "chembl_bioactivities.csv")
@@ -34,7 +35,9 @@ def canon_and_mw(smi: str):
     mol = Chem.MolFromSmiles(smi.strip())
     if mol is None:
         return None, None
-    return Chem.MolToSmiles(mol, isomericSmiles=True), float(Descriptors.ExactMolWt(mol))
+    parent = rdMolStandardize.FragmentParent(mol)
+    Chem.SanitizeMol(parent)
+    return Chem.MolToSmiles(parent, isomericSmiles=True), float(Descriptors.ExactMolWt(parent))
 
 
 def compute_enzyme_pact(row) -> float | None:
@@ -74,12 +77,17 @@ def main() -> None:
         cid = str(row.get("molecule_chembl_id") or "").strip()
         if not cid:
             continue
+        raw_name = row.get("compound_name")
+        cname = str(raw_name).strip() if pd.notna(raw_name) and str(raw_name).strip().lower() not in ("", "nan", "none") else cid
         mol_meta[cid] = {
             "molecule_chembl_id": cid,
             "canonical_smiles": can_smi,
-            "compound_name": str(row.get("compound_name") or "").strip() or cid,
+            "compound_name": cname,
         }
 
+        rel = str(row.get("standard_relation") or "=").strip() if pd.notna(row.get("standard_relation")) else "="
+        if rel not in ("=", ""):
+            continue
         ttype = str(row.get("target_type") or "").strip()
         stype = str(row.get("standard_type") or "").strip()
         gene = str(row.get("Gene") or "").strip()

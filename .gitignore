@@ -1,6 +1,6 @@
-database/*.db
-*.parquet
-data/expression/
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
+data/annotation/ref/        # large downloaded reference DBs/proteomes (regenerable)
+*.log
+.DS_Store

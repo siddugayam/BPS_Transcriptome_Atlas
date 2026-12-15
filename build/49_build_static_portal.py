@@ -55,6 +55,40 @@ CONTRAST_ORDER = [
 ]
 
 
+PROB_COLS_LOWER = {
+    "host_padj", "padj", "p_adj", "pval", "p_val", "pvalue", "p_value",
+    "fdr", "bh_fdr", "qval", "q_value", "evalue", "e_value", "p_vs_best",
+    "entities_pvalue", "entities_fdr", "reactions_pvalue",
+}
+
+
+def is_prob_col(col_name: str) -> bool:
+    cl = str(col_name).lower()
+    return cl in PROB_COLS_LOWER or cl.endswith(("_pval", "_pvalue", "_padj", "_fdr", "_evalue"))
+
+
+def clean_pval(v, sig=4):
+    if v is None:
+        return None
+    if isinstance(v, (float, np.floating, int, np.integer)):
+        fv = float(v)
+        if math.isnan(fv) or math.isinf(fv):
+            return None
+        if fv == 0.0:
+            return 0.0
+        return float(f"{fv:.{sig}g}")
+    s = str(v).strip()
+    if s.lower() in ("", "nan", "none", "null"):
+        return None
+    try:
+        fv = float(s)
+        if math.isnan(fv) or math.isinf(fv):
+            return None
+        return 0.0 if fv == 0.0 else float(f"{fv:.{sig}g}")
+    except Exception:
+        return s
+
+
 def clean_val(v, digits=4):
     if v is None:
         return None
@@ -73,15 +107,17 @@ def clean_val(v, digits=4):
 
 def df_to_records(df: pd.DataFrame, digits=4) -> list:
     cols = list(df.columns)
+    is_prob = [is_prob_col(c) for c in cols]
     return [
-        {c: clean_val(v, digits) for c, v in zip(cols, row)}
+        {c: (clean_pval(v, 4) if ip else clean_val(v, digits)) for c, v, ip in zip(cols, row, is_prob)}
         for row in df.itertuples(index=False, name=None)
     ]
 
 
 def df_to_columnar(df: pd.DataFrame, digits=4) -> dict:
     cols = list(df.columns)
-    rows = [[clean_val(v, digits) for v in row] for row in df.itertuples(index=False, name=None)]
+    is_prob = [is_prob_col(c) for c in cols]
+    rows = [[(clean_pval(v, 4) if ip else clean_val(v, digits)) for v, ip in zip(row, is_prob)] for row in df.itertuples(index=False, name=None)]
     return {"cols": cols, "rows": rows}
 
 
@@ -159,10 +195,10 @@ def main() -> None:
     os.makedirs(EX, exist_ok=True)
     con = sqlite3.connect(DB)
 
-    # 1. Index metadata & 86-table registry
+    # 1. Index metadata & 88-table registry
     meta = {
         "name": "BPS Transcriptome Atlas",
-        "version": "1.4.0",
+        "version": "1.5.0",
         "organism": "Burkholderia pseudomallei K96243",
         "samples": int(con.execute("SELECT COUNT(*) FROM samples").fetchone()[0]),
         "studies": int(con.execute("SELECT COUNT(*) FROM studies").fetchone()[0]),
@@ -172,6 +208,7 @@ def main() -> None:
         "experimental_essential_genes": int(con.execute("SELECT COUNT(*) FROM essential_genes WHERE essential=1").fetchone()[0]),
         "pdb_structures": int(con.execute("SELECT COUNT(*) FROM experimental_pdb_structures").fetchone()[0]),
         "clinical_trials": int(con.execute("SELECT COUNT(*) FROM clinical_trials").fetchone()[0]),
+        "openfda_labels": int(con.execute("SELECT COUNT(*) FROM openfda_drug_labels").fetchone()[0]),
         "hdt_targets": int(con.execute("SELECT COUNT(*) FROM host_directed_targets").fetchone()[0]),
         "curated_papers": int(con.execute("SELECT COUNT(*) FROM curated_literature").fetchone()[0]),
         "mmgbsa_evaluations": int(con.execute("SELECT COUNT(*) FROM schrodinger_mmgbsa_selectivity").fetchone()[0]),
@@ -189,6 +226,7 @@ def main() -> None:
             "api/v1/selectivity_mmgbsa.json",
             "api/v1/qsar_sali.json",
             "api/v1/clinical_drugs.json",
+            "api/v1/openfda_labels.json",
             "api/v1/host_hdt_lit.json",
             "api/v1/chem_structures_2d.json",
             "api/v1/BPS_Transcriptome_Atlas_gene_sets.gmt",
@@ -264,22 +302,27 @@ def main() -> None:
 
     bps_cpm_map = dict(zip(bps_cpm_df["Gene"], bps_cpm_df["bps_cpm"]))
     bm_cpm_map = dict(zip(bm_cpm_df["Gene"], bm_cpm_df["bm_cpm"]))
+    quant_gene_set = {r[0] for r in con.execute("SELECT DISTINCT Gene FROM differential_expression").fetchall()} | set(bps_cpm_map.keys())
     cond_idx = {c: i for i, c in enumerate(COND_ORDER)}
 
     expr_by_gene = {}
     for g in genes_df["Gene"]:
-        expr_by_gene[g] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, clean_val(bps_cpm_map.get(g), 1), clean_val(bm_cpm_map.get(g), 1)]
+        is_quant = g in quant_gene_set
+        init_conds = [0.0] * 6 if is_quant else [None] * 6
+        bps_c = clean_val(bps_cpm_map.get(g, 0.0 if is_quant else None), 1)
+        expr_by_gene[g] = init_conds + [bps_c, clean_val(bm_cpm_map.get(g), 1)]
     for row in tpm_all.itertuples(index=False):
         g, sc, val = row.Gene, row.Study_Class, row.mean_tpm
         if g in expr_by_gene and sc in cond_idx:
-            expr_by_gene[g][cond_idx[sc]] = clean_val(val, 2) or 0.0
+            expr_by_gene[g][cond_idx[sc]] = clean_val(val, 2) if val is not None else 0.0
 
-    # 4. Full-genome 6-contrast DESeq2 statistics (38,250 rows across all 6,375 quantified genes, incl. lfcSE!)
-    print("Compiling full-genome 6-contrast DESeq2 matrix (log2FC, lfcSE, padj)...")
+    # 4. Full-genome 6-contrast DESeq2 statistics (38,250 rows across all 6,375 quantified genes, incl. lfcSE & per-contrast baseMean!)
+    print("Compiling full-genome 6-contrast DESeq2 matrix (log2FC, lfcSE, padj, per-contrast baseMean)...")
     de_df = pd.read_sql("SELECT Gene, contrast, baseMean, log2FoldChange, lfcSE, padj FROM differential_expression", con)
     c_idx = {c: i for i, c in enumerate(CONTRAST_ORDER)}
     de_by_gene = {}
     de_se_by_gene = {}
+    de_bm_by_gene = {}
     de_raw_by_gene = defaultdict(dict)
     de_contrast_summary = {c: {"tested": 0, "up": 0, "down": 0} for c in CONTRAST_ORDER}
     for row in de_df.itertuples(index=False):
@@ -287,31 +330,51 @@ def main() -> None:
         if g not in de_by_gene:
             de_by_gene[g] = [clean_val(bm, 1)] + [None] * (len(CONTRAST_ORDER) * 2)
             de_se_by_gene[g] = [None] * len(CONTRAST_ORDER)
+            de_bm_by_gene[g] = [None] * len(CONTRAST_ORDER)
         elif de_by_gene[g][0] is None and bm is not None:
             de_by_gene[g][0] = clean_val(bm, 1)
         if ct in c_idx:
             ci = c_idx[ct]
-            clfc = clean_val(lfc, 3)
-            cse = clean_val(lfc_se, 3)
-            cpadj = clean_val(padj, 6)
+            cbm = clean_val(bm, 1)
+            clfc = clean_val(lfc, 5)
+            if clfc is not None and lfc is not None:
+                flfc = float(lfc)
+                for lcut in (0.5, 1.0, 1.5, 2.0, 2.5, 3.0):
+                    if abs(flfc) < lcut <= abs(clfc):
+                        clfc = round(math.copysign(lcut - 1e-5, flfc), 5)
+                    elif abs(flfc) >= lcut > abs(clfc):
+                        clfc = round(math.copysign(lcut, flfc), 5)
+            cse = clean_val(lfc_se, 4)
+            cpadj = clean_pval(padj, 5)
             nlp = None
             if padj is not None and not (isinstance(padj, float) and math.isnan(padj)):
-                nlp = round(-math.log10(max(float(padj), 1e-300)), 2)
+                fpadj = float(padj)
+                nlp = round(-math.log10(max(fpadj, 1e-300)), 5)
+                for alpha in (0.05, 0.01, 0.001, 0.0001):
+                    ncut = -math.log10(alpha)
+                    if fpadj >= alpha and nlp >= ncut:
+                        nlp = round(math.floor(ncut * 1e5 - 1) / 1e5, 5)
+                    elif fpadj < alpha and nlp < ncut:
+                        nlp = round(math.ceil(ncut * 1e5 + 1) / 1e5, 5)
             de_by_gene[g][1 + ci * 2] = clfc
             de_by_gene[g][2 + ci * 2] = nlp
             de_se_by_gene[g][ci] = cse
-            de_raw_by_gene[g][ct] = {"log2FC": clfc, "lfcSE": cse, "padj": cpadj, "baseMean": clean_val(bm, 1)}
+            de_bm_by_gene[g][ci] = cbm
+            if ct == "host_vs_nonhost" and cbm is not None:
+                de_by_gene[g][0] = cbm
+            de_raw_by_gene[g][ct] = {"log2FC": clfc, "lfcSE": cse, "padj": cpadj, "baseMean": cbm}
             if clfc is not None and nlp is not None:
                 de_contrast_summary[ct]["tested"] += 1
-                if clfc >= 1.0 and float(padj) < 0.05:
+                if float(lfc) >= 1.0 and float(padj) < 0.05:
                     de_contrast_summary[ct]["up"] += 1
-                elif clfc <= -1.0 and float(padj) < 0.05:
+                elif float(lfc) <= -1.0 and float(padj) < 0.05:
                     de_contrast_summary[ct]["down"] += 1
 
     write_json(os.path.join(API, "de_contrasts.json"), {
         "contrasts": CONTRAST_ORDER,
-        "format": "[baseMean, lfc_0, neglog10padj_0, ..., lfc_5, neglog10padj_5]",
+        "format": "[baseMean_host_vs_nonhost, lfc_0, neglog10padj_0, ..., lfc_5, neglog10padj_5]",
         "contrast_summary": de_contrast_summary,
+        "baseMean_by_contrast": de_bm_by_gene,
         "genes": de_by_gene,
     })
 
@@ -480,6 +543,32 @@ def main() -> None:
     for g, grp in dock_gene_df.groupby("Gene"):
         details[g]["glide_sp"] = df_to_records(grp.drop(columns=["Gene"]).head(15))
 
+    # v1.5.0: Per-gene UniProt biochemistry, molecule processing, curated PMIDs & direct database URLs
+    bio_xref_df = pd.read_sql("SELECT * FROM gene_biochemistry_xrefs", con)
+    for r in bio_xref_df.itertuples(index=False):
+        rec = {
+            "rev": clean_val(r.Reviewed_Status),
+            "mass": clean_val(r.Mass_Da),
+            "rhea": clean_val(r.Rhea_IDs),
+            "cat": clean_val(r.Catalytic_Activity),
+            "cof": clean_val(r.Cofactors),
+            "reg": clean_val(r.Activity_Regulation),
+            "path": clean_val(r.Metabolic_Pathway),
+            "sub": clean_val(r.Subunit_Structure),
+            "ptm": clean_val(r.PTM_Notes),
+            "proc": clean_val(r.Processing_Summary),
+            "pmids": clean_val(r.Curated_PMIDs),
+            "n_pm": clean_val(r.N_Locus_Specific_PMIDs),
+            "pm_url": clean_val(r.PubMed_Search_URL),
+            "up_url": clean_val(r.UniProt_URL),
+            "af_url": clean_val(r.AlphaFold_URL),
+            "ncbi_url": clean_val(r.NCBI_Protein_URL),
+            "kegg_url": clean_val(r.KEGG_Gene_URL),
+            "ipr_url": clean_val(r.InterPro_URL),
+            "str_url": clean_val(r.STRING_URL),
+        }
+        details[r.Gene]["biochem"] = {k: v for k, v in rec.items() if v is not None and v != ""}
+
     # Add tpm_by_condition into scorecard_details.json for backward API compatibility
     for g, arr in expr_by_gene.items():
         if g in details:
@@ -620,13 +709,13 @@ def main() -> None:
     qb = pd.read_sql("SELECT * FROM qsar_model_benchmarks ORDER BY Target, Train_CV_R2 DESC", con)
     qt = pd.read_sql("SELECT * FROM qsar_tukey_tiers ORDER BY Target", con)
     qp_df = pd.read_sql("""
-        SELECT Compound_ID, Target, Split, ROUND(Actual, 3) AS Actual,
+        SELECT Compound_ID, Compound_Name, Target, Split, ROUND(Actual, 3) AS Actual,
                ROUND(COALESCE(Predicted, Prediction), 3) AS Predicted,
                ROUND(Residual, 3) AS Residual, Best_Model
         FROM qsar_predictions
     """, con)
-    sc_full = pd.read_sql("SELECT Endpoint, Compound_1, Compound_2, smiles_i, smiles_j, Activity_1, Activity_2, Delta_Activity, Similarity, SALI FROM sali_activity_cliffs ORDER BY SALI DESC LIMIT 120", con)
-    mp_full = pd.read_sql("SELECT Endpoint, Compound_1, Compound_2, SMILES_1, SMILES_2, Transformation, Activity_1, Activity_2, Delta_Activity, Fold_Change, Delta_cLogP, Delta_TPSA FROM mmpa_matched_pairs ORDER BY Abs_Delta_Activity DESC LIMIT 120", con)
+    sc_full = pd.read_sql("SELECT Endpoint, Compound_1, Compound_2, smiles_i, smiles_j, Activity_1, Activity_2, Delta_Activity, Similarity, SALI FROM sali_activity_cliffs ORDER BY SALI DESC", con)
+    mp_full = pd.read_sql("SELECT Endpoint, Compound_1, Compound_2, SMILES_1, SMILES_2, Transformation, Activity_1, Activity_2, Delta_Activity, Fold_Change, Delta_cLogP, Delta_TPSA FROM mmpa_matched_pairs ORDER BY Abs_Delta_Activity DESC", con)
     chembl_bio_df = pd.read_sql("""
         SELECT molecule_chembl_id, compound_name, smiles, standard_type, standard_relation,
                standard_value, standard_units, ROUND(pchembl_value, 2) AS pchembl_value,
@@ -645,11 +734,13 @@ def main() -> None:
     }
     write_json(os.path.join(API, "qsar_sali.json"), qsar_obj)
 
-    # 12. ClinicalTrials, MedChem, QikProp 3D ADMET, FDA Pharmacology & ChEMBL Warnings
-    ct = pd.read_sql("SELECT nct_id, brief_title, overall_status, phase, study_type, enrollment, countries, interventions, matched_atlas_drugs, primary_outcome, trial_url FROM clinical_trials ORDER BY enrollment DESC", con)
+    # 12. ClinicalTrials, MedChem, QikProp 3D ADMET, FDA Pharmacology, openFDA SPL Labels & ChEMBL Warnings
+    ct = pd.read_sql("SELECT nct_id, brief_title, overall_status, phase, study_type, enrollment, start_date, completion_date, lead_sponsor, countries, interventions, matched_atlas_drugs, primary_outcome, has_results, clinical_scope, trial_url FROM clinical_trials ORDER BY (clinical_scope='Melioidosis') DESC, enrollment DESC", con)
     mc = pd.read_sql("SELECT * FROM medchem_descriptors ORDER BY CNS_MPO DESC", con)
     qik_df = pd.read_sql("SELECT * FROM schrodinger_admet ORDER BY qikprop_stars ASC, mol_MW ASC", con)
     fda = pd.read_sql("SELECT compound, atlas_drug, pubchem_cid, formula, mol_weight, fda_indications, mechanism_of_action, ghs_safety_summary, trade_names, pubchem_url FROM drug_fda_pharmacology", con)
+    openfda_df = pd.read_sql("SELECT * FROM openfda_drug_labels ORDER BY compound ASC", con)
+    write_json(os.path.join(API, "openfda_labels.json"), df_to_records(openfda_df))
     cw = pd.read_sql("SELECT compound, canonical_smiles, chembl_id, max_phase, first_approval, oral, parenteral, black_box_warning, atc_codes, mechanism_of_action, approved_indications, regulatory_warnings, chembl_url FROM chembl_drugs_and_warnings", con)
     dmol = pd.read_sql("SELECT * FROM drug_molecules", con)
     org_mic_df = pd.read_sql("""
@@ -665,6 +756,7 @@ def main() -> None:
         "medchem": df_to_records(mc),
         "qikprop": df_to_records(qik_df),
         "fda": df_to_records(fda),
+        "openfda_labels": df_to_records(openfda_df),
         "chembl_warnings": df_to_records(cw.drop(columns=["canonical_smiles"])),
         "drug_catalogue": df_to_records(dmol),
         "gene_drugs": df_to_records(gd_df),
@@ -781,7 +873,7 @@ def main() -> None:
         det_g = details.get(gid, {})
         per_gene_payload = {
             **rec,
-            "version": "1.4.0",
+            "version": "1.5.0",
             "tpm_by_condition": {c: earr[i] for i, c in enumerate(COND_ORDER)},
             "bps_mean_cpm": earr[6],
             "bmallei_mean_cpm": earr[7],
@@ -825,6 +917,7 @@ def main() -> None:
         "contrasts": CONTRAST_ORDER,
         "de_by_gene": de_by_gene,
         "de_se_by_gene": de_se_by_gene,
+        "de_bm_by_gene": de_bm_by_gene,
         "de_contrast_summary": de_contrast_summary,
         "gsea": enrichment_obj["gsea"],
         "ssgsea": enrichment_obj["ssgsea"],
@@ -840,7 +933,7 @@ def main() -> None:
     print("Packing full 6,375 x 212 per-sample log2(TPM+1) Uint16 expression matrix...")
     sample_order = samples_umap_df["Sample_ID"].tolist()
     expr_full_df = pd.read_sql("SELECT Gene, Sample_ID, tpm FROM expression", con)
-    q_genes = sorted(expr_full_df["Gene"].unique().tolist())
+    q_genes = sorted(quant_gene_set)
     piv_tpm = expr_full_df.pivot(index="Gene", columns="Sample_ID", values="tpm").reindex(index=q_genes, columns=sample_order).fillna(0.0)
     u16_mat = np.clip(np.round(np.log2(piv_tpm.values + 1.0) * 256.0), 0, 65535).astype("<u2")
     tpm212_payload = {
@@ -866,13 +959,13 @@ def main() -> None:
 
     # 19. Web Manifest, Examples, Python REST Client, Manual & Index HTML
     manifest = {
-        "name": "BPS Transcriptome Atlas (v1.4.0)",
+        "name": "BPS Transcriptome Atlas (v1.5.0)",
         "short_name": "BPS Atlas",
         "start_url": "./index.html",
         "display": "standalone",
         "background_color": "#ffffff",
         "theme_color": "#00709b",
-        "description": "Zero-server Burkholderia pseudomallei K96243 transcriptome, 3D ATP5F1B selectivity, scaffold-split QSAR, and clinical portal.",
+        "description": "Zero-server Burkholderia pseudomallei K96243 transcriptome, biochemistry, 3D ATP5F1B selectivity, scaffold-split QSAR, openFDA, and clinical portal.",
     }
     write_json(os.path.join(SITE, "manifest.webmanifest"), manifest)
 
@@ -883,7 +976,7 @@ def main() -> None:
         ]) + "\n")
 
     client_py = '''#!/usr/bin/env python3
-"""Zero-dependency Python REST client for BPS Transcriptome Atlas (v1.4.0) static JSON API."""
+"""Zero-dependency Python REST client for BPS Transcriptome Atlas (v1.5.0) static JSON API."""
 import json
 import sys
 import urllib.request
@@ -922,7 +1015,7 @@ if __name__ == "__main__":
     with open(os.path.join(SITE, ".nojekyll"), "w", encoding="utf-8") as f:
         f.write("")
 
-    print(f"Successfully built BPS Transcriptome Atlas v1.4.0 portal: {index_path} ({len(html.splitlines()):,} lines, {len(html):,} bytes)")
+    print(f"Successfully built BPS Transcriptome Atlas v1.5.0 portal: {index_path} ({len(html.splitlines()):,} lines, {len(html):,} bytes)")
 
 
 def assemble_index_html() -> str:
@@ -931,10 +1024,10 @@ def assemble_index_html() -> str:
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>BPS Transcriptome Atlas (v1.4.0) — B. pseudomallei Multi-Omics, 3D ATP5F1B Selectivity &amp; QSAR Web Server</title>
-<meta name="description" content="Zero-server research portal integrating 212 Burkholderia pseudomallei RNA-seq runs, Sample &amp; Gene UMAPs, 6 DESeq2 contrasts, GSEA/ORA, STRING/TF networks, PMC3950516 essentiality, Schrödinger Prime MM-GBSA human ATP5F1B selectivity, 2D RDKit ChEMBL QSAR/SALI, and Host-Directed Therapy.">
-<meta property="og:title" content="BPS Transcriptome Atlas (v1.4.0) — B. pseudomallei Multi-Omics, 3D Selectivity &amp; Clinical Server">
-<meta property="og:description" content="Interactive 3D docked pose &amp; binding-site viewer, 212-run &amp; 12-cluster UMAPs, 6-contrast Volcano/MA, multi-layer networks, Prime MM-GBSA vs human ATP5F1B, 2D RDKit QSAR/SALI, and client-side exact ORA.">
+<title>BPS Transcriptome Atlas (v1.5.0) — B. pseudomallei Multi-Omics, Biochemistry, 3D Selectivity, QSAR &amp; openFDA Server</title>
+<meta name="description" content="Zero-server research portal integrating 212 Burkholderia pseudomallei RNA-seq runs, UniProt biochemistry &amp; processing, Sample &amp; Gene UMAPs, 6 DESeq2 contrasts, GSEA/ORA, STRING/TF networks, PMC3950516 essentiality, Schrödinger Prime MM-GBSA human ATP5F1B selectivity, 2D RDKit ChEMBL QSAR/SALI, openFDA drug labels, ClinicalTrials.gov, PubMed, and Host-Directed Therapy.">
+<meta property="og:title" content="BPS Transcriptome Atlas (v1.5.0) — B. pseudomallei Multi-Omics, 3D Selectivity &amp; Clinical Server">
+<meta property="og:description" content="Interactive 3D docked pose &amp; binding-site viewer, UniProt biochemistry &amp; processing, 212-run &amp; 12-cluster UMAPs, 6-contrast Volcano/MA, multi-layer networks, Prime MM-GBSA vs human ATP5F1B, 2D RDKit QSAR/SALI, openFDA SPL labels, and client-side exact ORA.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://siddugayam.github.io/BPS_Transcriptome_Atlas/">
 <link rel="canonical" href="https://siddugayam.github.io/BPS_Transcriptome_Atlas/">
@@ -944,8 +1037,8 @@ def assemble_index_html() -> str:
 {{
   "@context": "https://schema.org",
   "@type": "Dataset",
-  "name": "BPS Transcriptome Atlas (v1.4.0)",
-  "version": "1.4.0",
+  "name": "BPS Transcriptome Atlas (v1.5.0)",
+  "version": "1.5.0",
   "url": "https://siddugayam.github.io/BPS_Transcriptome_Atlas/",
   "sameAs": "https://github.com/siddugayam/BPS_Transcriptome_Atlas",
   "description": "Unified Burkholderia pseudomallei K96243 transcriptome (212 runs, 18 BioProjects), experimental TraDIS essentiality (PMC3950516), Schrödinger Prime MM-GBSA selectivity vs. human mitochondrial ATP5F1B, scaffold-split ChEMBL QSAR/MMPA/SALI, clinical pharmacology, and dual-RNA-seq host-directed therapy atlas.",

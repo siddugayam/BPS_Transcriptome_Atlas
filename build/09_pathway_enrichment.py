@@ -14,7 +14,7 @@ import pandas as pd
 from scipy.stats import hypergeom
 from statsmodels.stats.multitest import multipletests
 
-PKG = os.path.join(os.getcwd(), "BPS_Transcriptome_Atlas")
+PKG = os.getcwd() if os.path.exists("database/bps_transcriptome.db") else os.path.join(os.getcwd(), "BPS_Transcriptome_Atlas")
 G = os.path.join(PKG, "data", "genes")
 MOD = os.path.join(PKG, "data", "modules")
 DE = os.path.join(PKG, "data", "differential_expression")
@@ -69,14 +69,12 @@ def enrich(gene_set, term2genes, bg):
         if n < 3:
             continue
         k = len(gene_set & genes)
-        if k < 2:
-            continue
-        p = hypergeom.sf(k - 1, M, n, N)
+        p = 1.0 if k == 0 else float(hypergeom.sf(k - 1, M, n, N))
         out.append({"term": term, "k": k, "n": n, "N": N, "M": M, "pvalue": p})
     df = pd.DataFrame(out)
     if len(df):
         df["FDR"] = multipletests(df["pvalue"], method="fdr_bh")[1]
-        df = df.sort_values("FDR")
+        df = df[df["k"] >= 2].sort_values(["FDR", "pvalue"]).reset_index(drop=True)
     return df
 
 # GO term -> genes (+ labels)
