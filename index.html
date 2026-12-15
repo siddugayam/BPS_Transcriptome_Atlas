@@ -92,7 +92,7 @@
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
-  .wrap { max-width: 1540px; margin: 0 auto; padding: 0 26px; }
+  .wrap { max-width: 1500px; margin: 0 auto; padding: 0 24px; }
   @media (max-width: 640px) {
     .wrap { padding: 0 14px; }
     input, select, textarea { font-size: 16px !important; }
@@ -103,7 +103,7 @@
     position: sticky;
     top: 0;
     z-index: var(--z-topbar);
-    background: rgba(255, 255, 255, 0.92);
+    background: rgba(255, 255, 255, 0.94);
     backdrop-filter: saturate(180%) blur(16px);
     -webkit-backdrop-filter: saturate(180%) blur(16px);
     border-bottom: 1px solid var(--line-soft);
@@ -114,20 +114,21 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    padding: 4px 0;
+    gap: 14px;
+    padding: 5px 0;
   }
   .brand {
     display: inline-flex;
     align-items: center;
-    gap: 9px;
-    font-size: 1rem;
+    gap: 8px;
+    font-size: 0.97rem;
     font-weight: 650;
     letter-spacing: -0.02em;
     color: var(--ink);
     cursor: pointer;
     white-space: nowrap;
     text-decoration: none;
+    flex-shrink: 0;
   }
   .brand-dot {
     width: 9px;
@@ -140,7 +141,7 @@
   }
   .ver-pill {
     font-family: var(--mono);
-    font-size: 0.69rem;
+    font-size: 0.68rem;
     font-weight: 600;
     color: var(--accent);
     background: var(--accent-soft);
@@ -151,7 +152,10 @@
   .nav-tabs {
     display: flex;
     align-items: center;
-    gap: 3px;
+    justify-content: center;
+    flex: 1;
+    min-width: 0;
+    gap: 4px;
     overflow-x: auto;
     scrollbar-width: none;
   }
@@ -159,14 +163,15 @@
   .nav-tab {
     border: none;
     background: transparent;
-    padding: 7px 12px;
+    padding: 6.5px 11px;
     border-radius: 999px;
     font-family: var(--sans);
-    font-size: 0.82rem;
+    font-size: 0.80rem;
     font-weight: 500;
     color: var(--ink-2);
     cursor: pointer;
     white-space: nowrap;
+    flex-shrink: 0;
     transition: background 0.16s ease, color 0.16s ease, transform 0.12s ease;
   }
   .nav-tab:hover { background: var(--subtle); color: var(--ink); }
@@ -179,12 +184,17 @@
   .top-links {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 11px;
     font-size: 0.78rem;
     white-space: nowrap;
+    flex-shrink: 0;
   }
   .top-links a { color: var(--ink-2); text-decoration: none; font-weight: 500; }
-  .top-links a:hover { color: var(--accent); }
+  .top-links a:hover { color: var(--accent); text-decoration: none; }
+  @media (max-width: 1200px) {
+    .topbar-inner { flex-wrap: wrap; gap: 6px 12px; padding: 8px 0; }
+    .nav-tabs { order: 3; flex: 0 0 100%; justify-content: flex-start; padding-top: 2px; }
+  }
 
   /* Dedicated Sub-Header Public Datasets Ribbon */
   .public-bar {
@@ -250,7 +260,7 @@
   .hero-kicker em { font-style: italic; color: var(--ink); font-weight: 600; }
   .search-shell {
     position: relative;
-    max-width: 760px;
+    max-width: 780px;
     margin: 0 auto;
   }
   .search-box {
@@ -336,14 +346,15 @@
     justify-content: center;
     align-items: center;
     flex-wrap: wrap;
-    gap: 7px;
-    margin-top: 11px;
+    gap: 6px;
+    max-width: 1120px;
+    margin: 11px auto 0;
   }
   .chip {
     border: 1px solid var(--line-soft);
     background: var(--canvas);
     color: var(--ink-2);
-    font-size: 0.76rem;
+    font-size: 0.75rem;
     padding: 4px 11px;
     border-radius: 999px;
     cursor: pointer;
@@ -359,11 +370,17 @@
     margin-top: 11px;
     display: flex;
     justify-content: center;
+    align-items: center;
     flex-wrap: wrap;
-    gap: 8px 18px;
-    font-size: 0.77rem;
+    gap: 6px 12px;
+    font-size: 0.76rem;
     color: var(--ink-3);
     font-variant-numeric: tabular-nums;
+  }
+  .stat-ribbon > span + span::before {
+    content: "·";
+    margin-right: 12px;
+    color: #cbd5e1;
   }
   .stat-ribbon strong { color: var(--ink-2); font-weight: 600; }
 
@@ -435,9 +452,11 @@
     background: var(--surface);
     border: 1px solid var(--line-soft);
     border-radius: 14px;
-    padding: 20px 22px;
+    padding: 18px 20px;
     box-shadow: 0 1px 3px rgba(0, 40, 64, 0.03);
     margin-bottom: 16px;
+    min-width: 0;
+    max-width: 100%;
   }
   .card-head {
     display: flex;
@@ -445,30 +464,33 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 10px;
-    margin-bottom: 13px;
+    margin-bottom: 12px;
   }
   .card-head h2 {
     margin: 0;
-    font-size: 1.02rem;
+    font-size: 1rem;
     font-weight: 650;
     letter-spacing: -0.015em;
-    line-height: 1.25;
+    line-height: 1.28;
   }
-  .meta-note { font-size: 0.77rem; color: var(--ink-3); line-height: 1.45; }
+  .meta-note { font-size: 0.76rem; color: var(--ink-3); line-height: 1.45; }
   .grid-2 {
     display: grid;
-    grid-template-columns: 1.15fr 1fr;
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
     gap: 16px;
     align-items: start;
   }
   .grid-equal {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 16px;
     align-items: start;
   }
-  @media (max-width: 1040px) {
-    .grid-2, .grid-equal { grid-template-columns: 1fr; }
+  .grid-2 > *, .grid-equal > *, .workbench > * {
+    min-width: 0;
+  }
+  @media (max-width: 1080px) {
+    .grid-2, .grid-equal { grid-template-columns: minmax(0, 1fr); }
   }
 
   /* Controls & Buttons */
@@ -583,12 +605,12 @@
 
   .workbench {
     display: grid;
-    grid-template-columns: 1.45fr 1fr;
-    gap: 20px;
+    grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+    gap: 18px;
     align-items: stretch;
   }
-  .workbench.theatre { grid-template-columns: 1fr; }
-  @media (max-width: 1100px) { .workbench { grid-template-columns: 1fr; } }
+  .workbench.theatre { grid-template-columns: minmax(0, 1fr); }
+  @media (max-width: 1100px) { .workbench { grid-template-columns: minmax(0, 1fr); } }
 
   .vp-shell {
     border-radius: 13px;
@@ -598,42 +620,68 @@
     box-shadow: 0 4px 18px rgba(10, 18, 28, 0.12);
     display: flex;
     flex-direction: column;
+    min-width: 0;
   }
   .vp-bar {
-    background: #1a1d21;
-    padding: 8px 11px;
+    background: #181b20;
+    border-bottom: 1px solid #262a30;
+    padding: 8px 10px;
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
     gap: 6px;
-    justify-content: space-between;
+  }
+  .vp-row {
+    display: flex;
     align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  .vp-selects {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+  .vp-actions {
+    display: flex;
+    align-items: center;
+    gap: 4.5px;
+    flex-wrap: wrap;
   }
   .vp-bar select {
-    height: 29px;
-    background: #272b31;
+    height: 28px;
+    background: #252930;
     color: #f1f3f4;
     border: 1px solid #3c4043;
-    font-size: 0.74rem;
+    font-size: 0.73rem;
     border-radius: 6px;
     padding: 0 8px;
+    max-width: 245px;
+    text-overflow: ellipsis;
   }
   .vp-btn {
-    height: 29px;
-    background: #272b31;
+    height: 27px;
+    background: #252930;
     color: #e8eaed;
     border: 1px solid #3c4043;
     border-radius: 6px;
-    padding: 0 9px;
-    font-size: 0.74rem;
+    padding: 0 8.5px;
+    font-size: 0.72rem;
+    font-weight: 500;
+    white-space: nowrap;
     cursor: pointer;
-    transition: background 0.12s ease;
+    transition: background 0.12s ease, border-color 0.12s ease;
   }
   .vp-btn:hover { background: #353a42; }
   .vp-btn.active-vp { background: var(--accent); border-color: var(--accent); color: #ffffff; }
   .mol3d-stage {
     position: relative;
     width: 100%;
-    height: 550px;
+    height: 570px;
     background: #111315;
     transition: height 0.18s ease;
   }
@@ -748,6 +796,8 @@
     line-height: 1.45;
   }
   .table-wrap {
+    width: 100%;
+    max-width: 100%;
     overflow-x: auto;
     max-height: 480px;
     overflow-y: auto;
@@ -758,14 +808,18 @@
   table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.79rem;
+    font-size: 0.77rem;
     font-variant-numeric: tabular-nums;
   }
   th, td {
-    padding: 8px 11px;
+    padding: 7px 9px;
     border-bottom: 1px solid var(--line-soft);
     text-align: left;
     vertical-align: middle;
+  }
+  #mmgbsa-table th, #mmgbsa-table td {
+    padding: 6px 6.5px;
+    font-size: 0.74rem;
   }
   th {
     background: #fafafa;
@@ -1003,10 +1057,11 @@
   /* KaTeX Equations Gallery */
   .eq-grid {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 15px;
   }
-  @media (max-width: 1024px) { .eq-grid { grid-template-columns: 1fr; } }
+  .eq-grid > * { min-width: 0; }
+  @media (max-width: 1024px) { .eq-grid { grid-template-columns: minmax(0, 1fr); } }
   .eq-card {
     background: #ffffff;
     border: 1px solid var(--line-soft);
@@ -1016,17 +1071,16 @@
     flex-direction: column;
     justify-content: space-between;
     gap: 10px;
+    min-width: 0;
   }
   .eq-math-box {
     background: var(--canvas);
     border-radius: 9px;
     padding: 12px 10px;
     overflow-x: auto;
+    max-width: 100%;
     text-align: center;
     min-height: 56px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
   }
   .eq-vars {
     padding: 8px 10px;
@@ -1124,17 +1178,17 @@
 
     <nav class="nav-tabs" aria-label="Atlas sections">
       <button class="nav-tab active" id="btn-tab-explorer" onclick="switchTab('tab-explorer', this)">Explorer &amp; 3D</button>
-      <button class="nav-tab" id="btn-tab-atlases" onclick="switchTab('tab-atlases', this)">Sample &amp; Gene UMAP</button>
-      <button class="nav-tab" id="btn-tab-de" onclick="switchTab('tab-de', this)">DE &amp; Enrichment</button>
+      <button class="nav-tab" id="btn-tab-atlases" onclick="switchTab('tab-atlases', this)">UMAP Atlases</button>
+      <button class="nav-tab" id="btn-tab-de" onclick="switchTab('tab-de', this)">DE &amp; Pathways</button>
       <button class="nav-tab" id="btn-tab-networks" onclick="switchTab('tab-networks', this)">Networks &amp; AMR</button>
       <button class="nav-tab" id="btn-tab-selectivity" onclick="switchTab('tab-selectivity', this)">Selectivity &amp; QSAR</button>
-      <button class="nav-tab" id="btn-tab-clinical" onclick="switchTab('tab-clinical', this)">Clinical, Host &amp; ORA</button>
-      <button class="nav-tab" id="btn-tab-docs" onclick="switchTab('tab-docs', this)">Formulas, SQL &amp; API</button>
+      <button class="nav-tab" id="btn-tab-clinical" onclick="switchTab('tab-clinical', this)">Clinical &amp; ORA</button>
+      <button class="nav-tab" id="btn-tab-docs" onclick="switchTab('tab-docs', this)">Math, SQL &amp; API</button>
     </nav>
 
     <div class="top-links">
       <a href="manual.html" target="_blank" rel="noopener" title="Open ArchWiki-style KaTeX Technical Manual">Manual</a>
-      <a href="https://drive.google.com/drive/folders/1Ydozb6S0UQMJqrKxLtBcCmOgWrFVK-Gn" target="_blank" rel="noopener" title="Download 190 MB SQLite DB &amp; Parquet Mirrors">SQLite/Drive</a>
+      <a href="https://drive.google.com/drive/folders/1Ydozb6S0UQMJqrKxLtBcCmOgWrFVK-Gn" target="_blank" rel="noopener" title="Download 190 MB SQLite DB &amp; Parquet Mirrors">Data</a>
       <a href="https://github.com/siddugayam/BPS_Transcriptome_Atlas" target="_blank" rel="noopener">GitHub</a>
     </div>
   </div>
@@ -1163,21 +1217,20 @@
           <circle cx="11" cy="11" r="7"></circle>
           <line x1="20" y1="20" x2="16.35" y2="16.35"></line>
         </svg>
-        <input type="text" id="global-search" autocomplete="off" aria-label="Omni-search genes, legacy tags, drugs, PDBs, trials, BioProjects, or equations" placeholder="Search 6,425 genes (BPS_RS26365, BPSS1546, sctN, penA), PDB (9JSE, 3W4P), drug (Ceftazidime), BioProject, or equation (F16)..." oninput="updateSearchSuggestions(this.value)" onfocus="updateSearchSuggestions(this.value)" onkeydown="handleSearchKey(event)">
+        <input type="text" id="global-search" autocomplete="off" aria-label="Omni-search genes, legacy tags, drugs, PDBs, trials, BioProjects, or equations" placeholder="Search 6,425 genes (BPS_RS26365, BPSS1394, sctN, penA), PDB (9JSE), drug, or formula (F16)..." oninput="updateSearchSuggestions(this.value)" onfocus="updateSearchSuggestions(this.value)" onkeydown="handleSearchKey(event)">
         <span class="search-kbd">&#8984;K</span>
       </div>
       <div id="suggest-menu" class="suggest-menu" role="listbox"></div>
     </div>
 
     <div class="quick-row">
-      <button class="chip" onclick="jumpToGene('BPS_RS26365','Ceftazidime')">sctN (#1 T3SS · Dscore 1.18)</button>
+      <button class="chip" onclick="jumpToGene('BPS_RS26365','CB-5083')">sctN (#1 T3SS · Dscore 1.18)</button>
       <button class="chip" onclick="jumpToGene('BPS_RS23870','Avibactam')">penA (3W4P / 9JSE · T147A)</button>
       <button class="chip" onclick="jumpToGene('BPS_RS27110','INP0007')">bsaS (Bsa T3SS-3 ATPase)</button>
       <button class="chip" onclick="jumpToGene('BPS_RS19195','CB-5083')">tssH (T6SS-1 ClpV)</button>
-      <button class="chip" onclick="jumpToGene('BPS_RS27105')">bsaT (Foldseek Dark-Matter)</button>
-      <button class="chip" onclick="switchTab('tab-atlases')">212-Run &amp; 12-Cluster UMAPs</button>
-      <button class="chip" onclick="switchTab('tab-de')">6-Contrast Volcano &amp; GSEA</button>
-      <button class="chip" onclick="switchTab('tab-selectivity'); switchSub('sel-sub','sel-mmgbsa',document.getElementById('seg-sel-mmgbsa'))">MM-GBSA vs Human ATP5F1B</button>
+      <button class="chip" onclick="jumpToGene('BPS_RS27565')">sctV (#1 Priority 75.7)</button>
+      <button class="chip" onclick="switchTab('tab-atlases')">212-Run &amp; Gene UMAPs</button>
+      <button class="chip" onclick="switchTab('tab-selectivity'); switchSub('sel-sub','sel-mmgbsa',document.getElementById('seg-sel-mmgbsa'))">MM-GBSA vs ATP5F1B</button>
       <button class="chip" onclick="switchTab('tab-clinical'); switchSub('clin-sub','clin-batch',document.getElementById('seg-clin-batch'))">Batch Triage &amp; Exact ORA</button>
     </div>
 
@@ -1185,10 +1238,11 @@
       <span data-term="kpi_samples"><strong id="kpi-n-samples">212</strong> RNA-seq runs (18 studies)</span>
       <span data-term="kpi_genes"><strong id="kpi-n-genes">6,425</strong> K96243 loci</span>
       <span data-term="kpi_essential"><strong id="kpi-n-ess">501</strong> TraDIS essential (PMC3950516)</span>
-      <span data-term="kpi_mmgbsa"><strong id="kpi-n-mmgbsa">115</strong> MM-GBSA selectivity poses</span>
-      <span data-term="kpi_qsar"><strong id="kpi-n-qsar">183</strong> ChEMBL QSAR cmpds (847 bioact.)</span>
-      <span data-term="kpi_pdb"><strong id="kpi-n-pdb">333</strong> RCSB PDB structures</span>
-      <span data-term="kpi_clinical"><strong id="kpi-n-trials">13</strong> clinical trials &middot; <strong>32</strong> HDT targets</span>
+      <span data-term="kpi_mmgbsa"><strong id="kpi-n-mmgbsa">115</strong> MM-GBSA poses</span>
+      <span data-term="kpi_qsar"><strong id="kpi-n-qsar">183</strong> ChEMBL QSAR cmpds</span>
+      <span data-term="kpi_pdb"><strong id="kpi-n-pdb">333</strong> RCSB PDBs</span>
+      <span data-term="kpi_clinical"><strong id="kpi-n-trials">13</strong> clinical trials</span>
+      <span><strong>32</strong> HDT targets</span>
     </div>
 
     <div class="stat-ribbon" style="margin-top:5px;font-size:0.72rem;gap:14px;">
@@ -1218,13 +1272,13 @@
             </div>
             <select id="exp-quick-tier" onchange="renderQuickGenePicker()" aria-label="Filter gene quick-list">
               <option value="TOP">Top &amp; Flagship Targets</option>
-              <option value="DOCKED">3D Docked &amp; Co-Crystal (12)</option>
+              <option value="DOCKED">Offline 3D Bundled Targets</option>
               <option value="ESSENTIAL">TraDIS Essential (501)</option>
               <option value="AMR">CARD AMR &amp; Dual-Role (108)</option>
               <option value="PDB">Experimental PDB Loci (122)</option>
               <option value="DARK">Predicted Dark-Matter (1,456)</option>
             </select>
-            <select id="exp-gene-select" onchange="selectGene(this.value)" style="max-width:290px;font-weight:600;" aria-label="Select locus"></select>
+            <select id="exp-gene-select" onchange="selectGene(this.value)" style="max-width:232px;font-weight:600;text-overflow:ellipsis;" aria-label="Select locus"></select>
             <span id="gd-badges" style="display:inline-flex;gap:5px;flex-wrap:wrap;"></span>
           </div>
           <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
@@ -1242,27 +1296,31 @@
         <div class="workbench" id="explorer-workbench">
           <div class="vp-shell">
             <div class="vp-bar">
-              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-                <select id="mol3d-struct-sel" onchange="onChange3DStructure()" aria-label="3D structure source"></select>
-                <select id="mol3d-pose-sel" onchange="refresh3DScene()" aria-label="Docked ligand pose"></select>
-                <select id="mol3d-color" onchange="refresh3DScene()" aria-label="Receptor coloring">
-                  <option value="plddt">Color: pLDDT / B-factor</option>
-                  <option value="domain">Color: InterPro Domains</option>
-                  <option value="pocket">Color: Binding Pocket</option>
-                  <option value="spectrum">Color: N&rarr;C Rainbow</option>
-                </select>
+              <div class="vp-row">
+                <div class="vp-selects">
+                  <select id="mol3d-struct-sel" onchange="onChange3DStructure()" aria-label="3D structure source"></select>
+                  <select id="mol3d-pose-sel" onchange="refresh3DScene()" aria-label="Docked ligand pose"></select>
+                  <select id="mol3d-color" onchange="refresh3DScene()" aria-label="Receptor coloring">
+                    <option value="plddt">Color: pLDDT / B-factor</option>
+                    <option value="domain">Color: InterPro Domains</option>
+                    <option value="pocket">Color: Binding Pocket</option>
+                    <option value="spectrum">Color: N&rarr;C Rainbow</option>
+                  </select>
+                </div>
+                <button class="vp-btn" id="btn-3d-expand" onclick="toggleTheatre3D()" title="Toggle theatre full-width 3D stage">Expand &#10530;</button>
               </div>
-              <div style="display:flex;gap:5px;flex-wrap:wrap;">
-                <button class="vp-btn" onclick="zoomToPocket3D()">Pocket Focus</button>
-                <button class="vp-btn" onclick="resetFull3D()">Full</button>
-                <button class="vp-btn active-vp" id="btn-3d-contacts" onclick="toggleContacts3D()">Contacts &amp; H-Bonds</button>
-                <button class="vp-btn" id="btn-3d-surf" onclick="toggleSurface3D()">Surface</button>
-                <button class="vp-btn" id="btn-3d-2dmap" onclick="toggleContactMap2D()">2D C&alpha; Map</button>
-                <button class="vp-btn" id="btn-3d-human" onclick="loadHumanCounterScreen3D()" title="Inspect Human Mitochondrial ATP5F1B (P06576) Counter-Screen Pose">vs Human ATP5F1B</button>
-                <button class="vp-btn" id="btn-3d-spin" onclick="toggleSpin3D()">Spin</button>
-                <button class="vp-btn" onclick="download3DPNG()">PNG</button>
-                <button class="vp-btn" onclick="downloadActivePoseSDF()">PDB/SDF</button>
-                <button class="vp-btn" id="btn-3d-expand" onclick="toggleTheatre3D()">Expand</button>
+              <div class="vp-row">
+                <div class="vp-actions">
+                  <button class="vp-btn" onclick="zoomToPocket3D()">Pocket Focus</button>
+                  <button class="vp-btn" onclick="resetFull3D()">Full Receptor</button>
+                  <button class="vp-btn active-vp" id="btn-3d-contacts" onclick="toggleContacts3D()">Contacts &amp; H-Bonds</button>
+                  <button class="vp-btn" id="btn-3d-surf" onclick="toggleSurface3D()">Surface</button>
+                  <button class="vp-btn" id="btn-3d-2dmap" onclick="toggleContactMap2D()">2D C&alpha; Map</button>
+                  <button class="vp-btn" id="btn-3d-human" onclick="loadHumanCounterScreen3D()" title="Inspect Human Mitochondrial ATP5F1B (P06576) Counter-Screen Pose">vs Human ATP5F1B</button>
+                  <button class="vp-btn" id="btn-3d-spin" onclick="toggleSpin3D()">Spin</button>
+                  <button class="vp-btn" onclick="download3DPNG()">PNG</button>
+                  <button class="vp-btn" onclick="downloadActivePoseSDF()">PDB/SDF</button>
+                </div>
               </div>
             </div>
             <div class="mol3d-stage">
@@ -1882,14 +1940,14 @@
             </div>
             <div class="dyn-ctrl-strip">
               <label>Layer:
-                <select id="net-layer-sel" onchange="onNetworkLayerChange()">
-                  <option value="string">STRING Physical/Functional PPI (2,052 edges)</option>
-                  <option value="coexpr">Spearman Co-Expression (|&rho;| &ge; 0.85)</option>
-                  <option value="reg">TF Regulatory Network (Regulator &rarr; Target)</option>
+                <select id="net-layer-sel" onchange="onNetworkLayerChange()" style="max-width:205px;">
+                  <option value="string">STRING PPI (2,052 edges)</option>
+                  <option value="coexpr">Spearman Co-Expr (|&rho;| &ge; 0.85)</option>
+                  <option value="reg">TF Regulatory (TF &rarr; Target)</option>
                 </select>
               </label>
-              <label>Focal Hub / Gene:
-                <select id="net-focal-sel" onchange="renderNetworkGraph()" style="max-width:210px;"></select>
+              <label>Focal Hub:
+                <select id="net-focal-sel" onchange="renderNetworkGraph()" style="max-width:175px;"></select>
               </label>
               <label>Max Nodes:
                 <select id="net-max-nodes" onchange="renderNetworkGraph()">
@@ -2111,8 +2169,8 @@
                     <th class="sortable" onclick="sortTableBy('mmgbsa-table',1,'str')">Target</th>
                     <th class="sortable" onclick="sortTableBy('mmgbsa-table',2,'str')">Compound</th>
                     <th class="sortable" onclick="sortTableBy('mmgbsa-table',3,'num')">Glide SP</th>
-                    <th class="sortable" onclick="sortTableBy('mmgbsa-table',4,'num')">Bacterial &Delta;G</th>
-                    <th class="sortable" onclick="sortTableBy('mmgbsa-table',5,'num')">Human ATP5F1B &Delta;G</th>
+                    <th class="sortable" onclick="sortTableBy('mmgbsa-table',4,'num')">Bact. &Delta;G</th>
+                    <th class="sortable" onclick="sortTableBy('mmgbsa-table',5,'num')" title="Human Mitochondrial ATP5F1B Prime MM-GBSA ΔG_bind (kcal/mol)">Human &Delta;G</th>
                     <th class="sortable" data-term="ddg_sel" onclick="sortTableBy('mmgbsa-table',6,'num')">&Delta;&Delta;G Sel.</th>
                     <th>Window</th>
                   </tr>
@@ -2688,11 +2746,52 @@ const CLUSTER_PALETTE = [
 let currentGene = GENE_MAP.get('BPS_RS26365') || GENES[0];
 let viewer3d = null;
 let active3dPayload = null;
+let activeRecModel = null;
+let activeLigModel = null;
+let activePocketResi = [];
+let struct3dReqSeq = 0;
 let show3dContacts = true;
 let show3dSurface = false;
 let show2dContactMap = false;
 let spin3dActive = false;
 let activeTabId = 'tab-explorer';
+
+function fmtChr(c) {
+  const s = String(c || '').trim();
+  if (!s) return 'Chr ?';
+  if (s === '1' || s.includes('006350')) return 'Chr 1';
+  if (s === '2' || s.includes('006351')) return 'Chr 2';
+  return s.startsWith('Chr') ? s : ('Chr ' + s);
+}
+function smartTrunc(v, maxLen = 80) {
+  if (v === null || v === undefined || v === '') return '—';
+  const s = String(v).trim();
+  if (s.length <= maxLen) return s;
+  const cut = s.slice(0, maxLen - 1);
+  const sp = cut.lastIndexOf(' ');
+  return (sp > maxLen * 0.55 ? cut.slice(0, sp) : cut).replace(/[,;:\s]+$/, '') + '…';
+}
+function shortWindowLbl(w) {
+  const s = String(w || '').trim();
+  if (!s) return '—';
+  if (s.startsWith('Selective')) return 'Selective (≥+3)';
+  if (s.startsWith('Moderate')) return 'Moderate (0..+3)';
+  if (s.startsWith('Off-target')) return 'Off-target (<0)';
+  if (s.toLowerCase().includes('human')) return 'Human Ref';
+  return smartTrunc(s, 18);
+}
+function setupHiDpiCanvas(c, logicalW, logicalH) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (c.width !== Math.round(logicalW * dpr) || c.height !== Math.round(logicalH * dpr)) {
+    c.width = Math.round(logicalW * dpr);
+    c.height = Math.round(logicalH * dpr);
+  }
+  c.dataset.logicalW = String(logicalW);
+  c.dataset.logicalH = String(logicalH);
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return ctx;
+}
 
 function esc(v) {
   if (v === null || v === undefined || v === '') return '—';
@@ -3097,7 +3196,7 @@ function updateSearchSuggestions(raw) {
     // 4. ClinicalTrials & BioProjects & HDT
     ((D.clinical && D.clinical.trials) || []).forEach(t => {
       if (`${t.nct_id} ${t.brief_title}`.toLowerCase().includes(q) && items.length < 14) {
-        items.push({ label: `${t.nct_id}: ${t.brief_title.slice(0, 68)}`, cat: 'ClinicalTrial', act: () => { switchTab('tab-clinical'); switchSub('clin-sub','clin-trials',document.getElementById('seg-clin-trials')); } });
+        items.push({ label: `${t.nct_id}: ${smartTrunc(t.brief_title, 68)}`, cat: 'ClinicalTrial', act: () => { switchTab('tab-clinical'); switchSub('clin-sub','clin-trials',document.getElementById('seg-clin-trials')); } });
       }
     });
     ((D.host && D.host.hdt_targets) || []).forEach(h => {
@@ -3120,7 +3219,7 @@ function updateSearchSuggestions(raw) {
       const hay = `${g.Gene} ${g.Legacy||''} ${g.Symbol||''} ${g.Product||''} ${g.UniProt||''} ${g.PDB||''} ${g.EC_Number||''}`.toLowerCase();
       if (hay.includes(q)) {
         items.push({
-          label: `${g.Symbol || g.Gene} (${g.Gene}${g.Legacy ? ' · '+g.Legacy : ''}) — ${(g.Product || '').slice(0, 58)}`,
+          label: `${g.Symbol || g.Gene} (${g.Gene}${g.Legacy ? ' · '+g.Legacy : ''}) — ${smartTrunc(g.Product || '', 58)}`,
           cat: g.Target_Tier ? `${g.Target_Tier} (${num(g.Target_Priority,1)})` : 'Gene',
           act: () => jumpToGene(g.Gene)
         });
@@ -3224,37 +3323,61 @@ function populate3DControlsForGene(g, det, preferredLigand = null) {
   const mf = D.struct3d_manifest || {};
   const g2k = mf.gene_to_key || {};
   const p2k = mf.pdb_to_key || {};
+  const u2k = mf.uniprot_to_key || {};
   const opts = [];
+  const seenVals = new Set();
+  const pushOpt = (val, lbl) => {
+    if (!seenVals.has(val)) { seenVals.add(val); opts.push({ val, lbl }); }
+  };
 
   if (g2k[g.Gene]) {
     const bKey = g2k[g.Gene];
-    opts.push({ val: `bundled:${bKey}`, lbl: `Offline Bundled 3D: ${bKey}` });
+    pushOpt(`bundled:${bKey}`, `Offline 3D: ${g.Symbol || bKey}`);
   }
   if (det.pdb_structures && det.pdb_structures.length) {
     det.pdb_structures.forEach(p => {
-      if (p2k[p.pdb_id] && `bundled:${p2k[p.pdb_id]}` !== (opts[0] && opts[0].val)) {
-        opts.push({ val: `bundled:${p2k[p.pdb_id]}`, lbl: `Offline Co-Crystal PDB: ${p.pdb_id} (${p.bound_ligands || 'apo'})` });
-      } else if (!p2k[p.pdb_id]) {
-        opts.push({ val: `rcsb:${p.pdb_id}`, lbl: `RCSB PDB: ${p.pdb_id} (${p.resolution_A || '—'} Å${p.bound_ligands ? ' · '+p.bound_ligands : ''})` });
+      if (p2k[p.pdb_id]) {
+        pushOpt(`bundled:${p2k[p.pdb_id]}`, `Offline PDB: ${p.pdb_id} (${p.bound_ligands || (p.resolution_A ? p.resolution_A + ' Å' : 'X-ray')})`);
+      } else {
+        pushOpt(`rcsb:${p.pdb_id}`, `RCSB PDB: ${p.pdb_id} (${p.resolution_A || '—'} Å${p.bound_ligands ? ' · ' + smartTrunc(p.bound_ligands, 14) : ''})`);
       }
     });
   } else if (g.PDB) {
     g.PDB.split(';').map(x => x.trim()).filter(Boolean).slice(0, 5).forEach(pid => {
-      if (p2k[pid]) opts.push({ val: `bundled:${p2k[pid]}`, lbl: `Offline PDB: ${pid}` });
-      else opts.push({ val: `rcsb:${pid}`, lbl: `RCSB PDB: ${pid}` });
+      if (p2k[pid]) pushOpt(`bundled:${p2k[pid]}`, `Offline PDB: ${pid}`);
+      else pushOpt(`rcsb:${pid}`, `RCSB PDB: ${pid}`);
     });
   }
   if (g.UniProt && g.UniProt !== 'Q63P43') {
     const up = g.UniProt.split(';')[0].trim();
-    if (!opts.some(o => o.lbl.includes(up))) {
-      opts.push({ val: `afdb:${up}`, lbl: `AlphaFold DB: AF-${up}-F1` });
+    if (u2k[up]) {
+      pushOpt(`bundled:${u2k[up]}`, `Offline AlphaFold: AF-${up}`);
+    } else if (!opts.some(o => o.lbl.includes(up))) {
+      pushOpt(`afdb:${up}`, `AlphaFold DB: AF-${up}-F1`);
     }
   }
-  opts.push({ val: `bundled:ATP5F1B_human`, lbl: `Human Counter-Screen: ATP5F1B (P06576)` });
+  pushOpt(`bundled:ATP5F1B_human`, `Human Counter-Screen: ATP5F1B`);
 
   sSel.innerHTML = opts.map(o => `<option value="${escAttr(o.val)}">${esc(o.lbl)}</option>`).join('');
   sSel.dataset.prefLig = preferredLigand || '';
   onChange3DStructure();
+}
+
+function clearViewerWithMessage(msgHtml, hudTxt) {
+  active3dPayload = null;
+  activeRecModel = null;
+  activeLigModel = null;
+  activePocketResi = [];
+  if (viewer3d) {
+    try { viewer3d.clear(); viewer3d.render(); } catch (e) {}
+    viewer3d = null;
+  }
+  const canvasEl = document.getElementById('mol3d-canvas');
+  const hud = document.getElementById('mol3d-hud');
+  if (canvasEl) {
+    canvasEl.innerHTML = `<div style="padding:28px 26px;color:#cbd5e1;font-size:0.82rem;line-height:1.65;max-width:560px;">${msgHtml}</div>`;
+  }
+  if (hud) hud.textContent = hudTxt || 'Structure Notice';
 }
 
 function onChange3DStructure() {
@@ -3264,10 +3387,14 @@ function onChange3DStructure() {
   const canvasEl = document.getElementById('mol3d-canvas');
   if (!sSel || !canvasEl) return;
 
+  const reqId = ++struct3dReqSeq;
+
   if (currentGene && currentGene.UniProt === 'Q63P43' && (!sSel.value || sSel.value.startsWith('afdb:'))) {
-    active3dPayload = null;
-    canvasEl.innerHTML = '<div style="padding:26px;color:#cbd5e1;font-size:0.82rem;line-height:1.6;"><strong>Q63P43 (tssM, 1,302 aa)</strong> exceeds the 1,280-residue bacterial TrEMBL length cutoff in AlphaFold DB v6. Inspect its InterPro domain architecture in the dual biological track above or switch to Human Counter-Screen / another locus.</div>';
-    hud.textContent = 'tssM (Q63P43 · 1,302 aa)';
+    pSel.style.display = 'none';
+    clearViewerWithMessage(
+      '<strong>Q63P43 (tssM, 1,302 aa)</strong> exceeds the 1,280-residue bacterial TrEMBL single-chain cutoff in AlphaFold DB v6. Inspect its InterPro domain architecture in the dual biological track above, or switch the dropdown above to <strong>Human Counter-Screen: ATP5F1B</strong> / another locus.',
+      'tssM (Q63P43 · 1,302 aa — exceeds AFDB 1,280-aa cutoff)'
+    );
     return;
   }
 
@@ -3279,11 +3406,12 @@ function onChange3DStructure() {
     const key = val.slice(8);
     hud.textContent = `Loading offline 3D coordinates (${key})...`;
     loadBundledStructChunk(key).then(payload => {
+      if (reqId !== struct3dReqSeq) return;
       active3dPayload = payload;
       const poseNames = Object.keys(payload.poses || {});
       if (poseNames.length) {
         pSel.style.display = '';
-        pSel.innerHTML = `<option value="NONE">Receptor Only (No Docked Ligand)</option>` +
+        pSel.innerHTML = `<option value="NONE">Receptor Only (Apo / Cartoon)</option>` +
           poseNames.map(cn => {
             const po = payload.poses[cn];
             const tag = po.ddg_human !== null && po.ddg_human !== undefined
@@ -3293,49 +3421,74 @@ function onChange3DStructure() {
           }).join('');
         pSel.value = (prefLig && payload.poses[prefLig]) ? prefLig : poseNames[0];
       } else {
-        pSel.innerHTML = '<option value="NONE">Co-Crystal / Apo Receptor</option>';
+        pSel.innerHTML = '<option value="NONE">Co-Crystal / Receptor</option>';
         pSel.style.display = 'none';
       }
       refresh3DScene();
       if (show2dContactMap) draw2DContactCanvas();
     }).catch(err => {
-      hud.textContent = err.message;
+      if (reqId !== struct3dReqSeq) return;
+      clearViewerWithMessage(`Could not load offline 3D bundle <code>${esc(key)}</code>: ${esc(err.message)}`, 'Offline bundle error');
     });
   } else if (val.startsWith('rcsb:')) {
     const pdbId = val.slice(5);
     pSel.style.display = 'none';
     hud.textContent = `Fetching RCSB PDB ${pdbId}...`;
-    fetch(`https://files.rcsb.org/download/${pdbId}.pdb`).then(r => {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.text();
-    }).then(pdbTxt => {
-      active3dPayload = { key: pdbId, symbol: currentGene.Symbol || pdbId, accession: pdbId, source: 'pdb', pocket: `RCSB ${pdbId}`, pdb: pdbTxt, ca: parseCaFromPdb(pdbTxt), poses: {} };
-      refresh3DScene();
-      if (show2dContactMap) draw2DContactCanvas();
-    }).catch(() => {
-      hud.textContent = `Offline / RCSB ${pdbId} unreachable`;
-    });
+    fetch(`https://files.rcsb.org/download/${pdbId}.pdb`)
+      .then(r => r.ok ? r.text().then(t => ({ txt: t, fmt: 'pdb' })) : Promise.reject())
+      .catch(() => fetch(`https://files.rcsb.org/download/${pdbId}.cif`).then(r2 => {
+        if (!r2.ok) throw new Error('HTTP ' + r2.status);
+        return r2.text().then(t => ({ txt: t, fmt: 'cif' }));
+      }))
+      .then(({ txt, fmt }) => {
+        if (reqId !== struct3dReqSeq) return;
+        active3dPayload = {
+          key: pdbId, symbol: (currentGene && currentGene.Symbol) || pdbId,
+          accession: pdbId, source: 'pdb', format: fmt,
+          pocket: `RCSB ${pdbId}`, pdb: txt,
+          ca: fmt === 'pdb' ? parseCaFromPdb(txt) : [], poses: {}
+        };
+        refresh3DScene();
+        if (show2dContactMap) draw2DContactCanvas();
+      }).catch(() => {
+        if (reqId !== struct3dReqSeq) return;
+        clearViewerWithMessage(
+          `External RCSB download for <strong>${esc(pdbId)}</strong> was blocked or offline. Select an <strong>Offline 3D / Offline PDB</strong> option in the structure menu above or open <a href="https://www.rcsb.org/structure/${encodeURIComponent(pdbId)}" target="_blank" rel="noopener" style="color:#38bdf8;">RCSB ${esc(pdbId)} &nearr;</a>.`,
+          `Offline / RCSB ${pdbId} unreachable`
+        );
+      });
   } else if (val.startsWith('afdb:')) {
     const up = val.slice(5);
     pSel.style.display = 'none';
     hud.textContent = `Fetching AlphaFold AF-${up}-F1...`;
     fetch(`https://alphafold.ebi.ac.uk/files/AF-${up}-F1-model_v6.pdb`)
-      .then(r => r.ok ? r.text() : fetch(`https://alphafold.ebi.ac.uk/files/AF-${up}-F1-model_v4.pdb`).then(r2 => r2.ok ? r2.text() : Promise.reject()))
-      .then(pdbTxt => {
-        active3dPayload = { key: up, symbol: currentGene.Symbol || up, accession: up, source: 'alphafold', pocket: `AlphaFold ${up}`, pdb: pdbTxt, ca: parseCaFromPdb(pdbTxt), poses: {} };
+      .then(r => r.ok ? r.text().then(t => ({ txt: t, fmt: 'pdb' })) : Promise.reject())
+      .catch(() => fetch(`https://alphafold.ebi.ac.uk/files/AF-${up}-F1-model_v4.pdb`).then(r2 => r2.ok ? r2.text().then(t => ({ txt: t, fmt: 'pdb' })) : Promise.reject()))
+      .catch(() => fetch(`https://alphafold.ebi.ac.uk/api/prediction/${up}`).then(r3 => r3.ok ? r3.json() : Promise.reject()).then(arr => {
+        const entry = Array.isArray(arr) ? arr[0] : null;
+        if (entry && entry.pdbUrl) return fetch(entry.pdbUrl).then(r4 => r4.text()).then(t => ({ txt: t, fmt: 'pdb' }));
+        if (entry && entry.cifUrl) return fetch(entry.cifUrl).then(r5 => r5.text()).then(t => ({ txt: t, fmt: 'cif' }));
+        throw new Error('No AFDB entry');
+      }))
+      .then(({ txt, fmt }) => {
+        if (reqId !== struct3dReqSeq) return;
+        active3dPayload = {
+          key: up, symbol: (currentGene && currentGene.Symbol) || up,
+          accession: up, source: 'alphafold', format: fmt,
+          pocket: `AlphaFold ${up}`, pdb: txt,
+          ca: fmt === 'pdb' ? parseCaFromPdb(txt) : [], poses: {}
+        };
         refresh3DScene();
         if (show2dContactMap) draw2DContactCanvas();
       }).catch(() => {
-        // Fallback through AlphaFold prediction metadata API
-        fetch(`https://alphafold.ebi.ac.uk/api/prediction/${up}`).then(r => r.json()).then(arr => {
-          if (arr && arr[0] && arr[0].pdbUrl) return fetch(arr[0].pdbUrl).then(r3 => r3.text());
-          throw new Error('No AFDB model');
-        }).then(pdbTxt => {
-          active3dPayload = { key: up, symbol: currentGene.Symbol || up, accession: up, source: 'alphafold', pocket: `AlphaFold ${up}`, pdb: pdbTxt, ca: parseCaFromPdb(pdbTxt), poses: {} };
-          refresh3DScene();
-        }).catch(() => {
-          hud.textContent = `No AlphaFold structure available for ${up}`;
-        });
+        if (reqId !== struct3dReqSeq) return;
+        const hasPdb = currentGene && currentGene.PDB;
+        clearViewerWithMessage(
+          hasPdb
+            ? `UniProt accession <strong>${esc(up)}</strong> has no separate AlphaFold DB monomer entry, as this locus is experimentally resolved in RCSB PDB (<strong>${esc(currentGene.PDB)}</strong>). Select an <strong>Offline 3D / PDB</strong> crystal structure from the top-left menu.`
+            : `AlphaFold DB coordinate fetch for <strong>${esc(up)}</strong> was unavailable or blocked offline. Open <a href="https://alphafold.ebi.ac.uk/entry/${encodeURIComponent(up)}" target="_blank" rel="noopener" style="color:#38bdf8;">AlphaFold DB (${esc(up)}) &nearr;</a>.`,
+          hasPdb ? `${up} covered by X-ray PDB (${currentGene.PDB.split(';')[0]})` : `No AlphaFold structure loaded for ${up}`
+        );
       });
   }
 }
@@ -3358,7 +3511,7 @@ function parseCaFromPdb(txt) {
 function ensureViewer3D() {
   const el = document.getElementById('mol3d-canvas');
   if (!el || typeof $3Dmol === 'undefined') return null;
-  if (!viewer3d) {
+  if (!viewer3d || !el.querySelector('canvas')) {
     el.innerHTML = '';
     viewer3d = $3Dmol.createViewer(el, { backgroundColor: '#111315', antialias: true });
   }
@@ -3368,121 +3521,175 @@ function ensureViewer3D() {
 function refresh3DScene() {
   const v = ensureViewer3D();
   const hud = document.getElementById('mol3d-hud');
-  if (!v || !active3dPayload) return;
+  const leg = document.getElementById('mol3d-legend');
+  if (!v || !active3dPayload || !active3dPayload.pdb) return;
 
-  v.clear();
-  v.removeAllShapes();
-  v.removeAllSurfaces();
-  v.removeAllLabels();
+  try {
+    v.clear();
+    v.removeAllShapes();
+    v.removeAllSurfaces();
+    v.removeAllLabels();
 
-  const p = active3dPayload;
-  const recModel = v.addModel(p.pdb, 'pdb');
-  const colMode = document.getElementById('mol3d-color').value;
-  const det = (D.details && currentGene && D.details[currentGene.Gene]) ? D.details[currentGene.Gene] : {};
-  const domains = det.interpro || [];
-  const domColors = ['#0ea5e9', '#10b981', '#f59e0b', '#a855f7', '#ec4899', '#14b8a6'];
+    const p = active3dPayload;
+    const fmt = p.format || 'pdb';
+    const recModel = v.addModel(p.pdb, fmt);
+    activeRecModel = recModel;
+    activeLigModel = null;
 
-  if (colMode === 'plddt') {
-    recModel.setStyle({ hetflag: false }, {
-      cartoon: {
-        colorfunc: a => a.b >= 90 ? '#0053d6' : (a.b >= 70 ? '#65cbf3' : (a.b >= 50 ? '#ffdb13' : '#ff7d45'))
-      }
-    });
-  } else if (colMode === 'domain' && domains.length) {
-    recModel.setStyle({ hetflag: false }, { cartoon: { color: '#475569' } });
-    domains.slice(0, 6).forEach((d, idx) => {
-      if (d.start_pos && d.end_pos) {
-        const range = [];
-        for (let r = d.start_pos; r <= d.end_pos; r++) range.push(r);
-        recModel.setStyle({ hetflag: false, resi: range }, { cartoon: { color: domColors[idx % domColors.length] } });
-      }
-    });
-  } else if (colMode === 'pocket') {
-    recModel.setStyle({ hetflag: false }, { cartoon: { color: '#334155', opacity: 0.82 } });
-  } else {
-    recModel.setStyle({ hetflag: false }, { cartoon: { color: 'spectrum' } });
-  }
+    const colMode = document.getElementById('mol3d-color').value;
+    const det = (D.details && currentGene && D.details[currentGene.Gene]) ? D.details[currentGene.Gene] : {};
+    const domains = det.interpro || [];
+    const domColors = ['#0ea5e9', '#10b981', '#f59e0b', '#a855f7', '#ec4899', '#14b8a6'];
 
-  // Style any native PDB co-crystal HETATM ligands
-  recModel.setStyle({ hetflag: true }, { stick: { radius: 0.22, colorscheme: 'greenCarbon' } });
+    const poseSelEl = document.getElementById('mol3d-pose-sel');
+    const poseKey = (poseSelEl && poseSelEl.style.display !== 'none') ? poseSelEl.value : 'NONE';
+    const pose = (p.poses && poseKey && poseKey !== 'NONE') ? p.poses[poseKey] : null;
 
-  const poseKey = document.getElementById('mol3d-pose-sel').value;
-  const pose = (p.poses && poseKey && poseKey !== 'NONE') ? p.poses[poseKey] : null;
-  let pocketResNums = [];
-  if (pose && pose.contacts && pose.contacts.length) {
-    pocketResNums = pose.contacts;
-  } else if (det.sitemap && det.sitemap[0] && det.sitemap[0].Pocket_Residues) {
-    pocketResNums = (det.sitemap[0].Pocket_Residues.match(/\d+/g) || []).map(Number);
-  }
-
-  if (pocketResNums.length && (show3dContacts || colMode === 'pocket')) {
-    recModel.addStyle({ hetflag: false, resi: pocketResNums }, {
-      stick: { radius: 0.13, colorscheme: 'orangeCarbon' }
-    });
-  }
-
-  if (pose && pose.sdf) {
-    const ligModel = v.addModel(pose.sdf, 'sdf');
-    ligModel.setStyle({}, {
-      stick: { radius: 0.25, colorscheme: 'greenCarbon' },
-      sphere: { scale: 0.26, colorscheme: 'greenCarbon' }
-    });
-    if (show3dContacts && pose.hbonds && pose.hbonds.length) {
-      pose.hbonds.forEach(hb => {
-        v.addCylinder({
-          start: { x: hb[0], y: hb[1], z: hb[2] },
-          end: { x: hb[3], y: hb[4], z: hb[5] },
-          radius: 0.06,
-          color: '#ef4444',
-          dashed: true,
-          fromCap: 1,
-          toCap: 1
+    if (colMode === 'plddt') {
+      if (p.source === 'pdb') {
+        recModel.setStyle({ hetflag: false }, {
+          cartoon: {
+            colorfunc: a => a.b <= 20 ? '#0053d6' : (a.b <= 38 ? '#65cbf3' : (a.b <= 55 ? '#ffdb13' : '#ff7d45'))
+          }
         });
-        v.addLabel(`${hb[6]} (${hb[7]}Å)`, {
-          position: { x: hb[3], y: hb[4], z: hb[5] },
-          fontSize: 10,
-          fontColor: '#fde68a',
-          backgroundColor: 'rgba(17,19,21,0.75)',
-          borderThickness: 0
+      } else {
+        recModel.setStyle({ hetflag: false }, {
+          cartoon: {
+            colorfunc: a => a.b >= 90 ? '#0053d6' : (a.b >= 70 ? '#65cbf3' : (a.b >= 50 ? '#ffdb13' : '#ff7d45'))
+          }
         });
+      }
+    } else if (colMode === 'domain' && domains.length) {
+      recModel.setStyle({ hetflag: false }, { cartoon: { color: '#475569' } });
+      domains.slice(0, 6).forEach((d, idx) => {
+        if (d.start_pos && d.end_pos) {
+          const range = [];
+          for (let r = d.start_pos; r <= d.end_pos; r++) range.push(r);
+          recModel.setStyle({ hetflag: false, resi: range }, { cartoon: { color: domColors[idx % domColors.length] } });
+        }
       });
+    } else if (colMode === 'pocket') {
+      recModel.setStyle({ hetflag: false }, { cartoon: { color: '#3b4758', opacity: 0.85 } });
+    } else {
+      recModel.setStyle({ hetflag: false }, { cartoon: { color: 'spectrum' } });
     }
-  }
 
-  if (show3dSurface) {
-    const surfSel = pocketResNums.length ? { hetflag: false, resi: pocketResNums } : { hetflag: false };
-    v.addSurface($3Dmol.SurfaceType.VDW, { opacity: 0.58, color: '#38bdf8' }, surfSel);
-  }
+    // Show crystallographic HETATM ligands when no separate Glide SDF pose is overlaid
+    if (!pose) {
+      recModel.setStyle({ hetflag: true }, {
+        stick: { radius: 0.22, colorscheme: 'greenCarbon' },
+        sphere: { scale: 0.24, colorscheme: 'greenCarbon' }
+      });
+    } else {
+      recModel.setStyle({ hetflag: true }, {});
+    }
 
-  if (pose) {
-    v.zoomTo({ model: 1 }, 350);
-    const mmTxt = pose.mmgbsa !== null ? ` · MM-GBSA ${pose.mmgbsa} kcal/mol` : '';
-    const ddgTxt = (pose.ddg_human !== null && pose.ddg_human !== undefined) ? ` · ΔΔG vs ATP5F1B ${pose.ddg_human >= 0 ? '+' : ''}${pose.ddg_human} kcal/mol` : '';
-    hud.textContent = `${p.symbol} (${p.accession}) + ${poseKey} · Glide ${pose.dock}${mmTxt}${ddgTxt}`;
-  } else {
-    v.zoomTo({}, 300);
-    hud.textContent = `${p.symbol} (${p.accession}) · ${p.pocket || p.source} · ${(p.ca || []).length} aa`;
+    let pocketResNums = [];
+    if (pose && pose.contacts && pose.contacts.length) {
+      pocketResNums = pose.contacts;
+    } else if (det.sitemap && det.sitemap[0] && det.sitemap[0].Pocket_Residues && p.key !== 'ATP5F1B_human') {
+      pocketResNums = (det.sitemap[0].Pocket_Residues.match(/\d+/g) || []).map(Number);
+    }
+    activePocketResi = pocketResNums;
+
+    // IMPORTANT: 3Dmol GLModel uses setStyle(sel, style, add=true) to overlay sticks onto cartoon
+    if (pocketResNums.length && (show3dContacts || colMode === 'pocket')) {
+      recModel.setStyle(
+        { hetflag: false, resi: pocketResNums },
+        { stick: { radius: 0.14, colorscheme: 'orangeCarbon' } },
+        true
+      );
+    }
+
+    if (pose && pose.sdf) {
+      const ligModel = v.addModel(pose.sdf, 'sdf');
+      activeLigModel = ligModel;
+      ligModel.setStyle({}, {
+        stick: { radius: 0.25, colorscheme: 'greenCarbon' },
+        sphere: { scale: 0.27, colorscheme: 'greenCarbon' }
+      });
+      if (show3dContacts && pose.hbonds && pose.hbonds.length) {
+        pose.hbonds.forEach(hb => {
+          v.addCylinder({
+            start: { x: hb[0], y: hb[1], z: hb[2] },
+            end: { x: hb[3], y: hb[4], z: hb[5] },
+            radius: 0.065,
+            color: '#ef4444',
+            dashed: true,
+            fromCap: 1,
+            toCap: 1
+          });
+          v.addLabel(`${hb[6]} (${hb[7]}Å)`, {
+            position: { x: hb[3], y: hb[4], z: hb[5] },
+            fontSize: 10.5,
+            fontColor: '#fde68a',
+            backgroundColor: 'rgba(17,19,21,0.78)',
+            borderThickness: 0
+          });
+        });
+      }
+    }
+
+    if (show3dSurface) {
+      const surfSel = pocketResNums.length
+        ? { model: recModel, hetflag: false, resi: pocketResNums }
+        : { model: recModel, hetflag: false };
+      v.addSurface($3Dmol.SurfaceType.VDW, { opacity: 0.56, color: '#38bdf8' }, surfSel);
+    }
+
+    if (leg) {
+      const confBadge = p.source === 'pdb'
+        ? `<span><i class="swatch" style="background:#0053d6;"></i>B-factor &le;20 &Aring;&sup2;</span><span><i class="swatch" style="background:#65cbf3;"></i>20&ndash;38</span><span><i class="swatch" style="background:#ffdb13;"></i>38&ndash;55</span>`
+        : `<span><i class="swatch" style="background:#0053d6;"></i>pLDDT &ge;90</span><span><i class="swatch" style="background:#65cbf3;"></i>70&ndash;90</span><span><i class="swatch" style="background:#ffdb13;"></i>50&ndash;70</span>`;
+      leg.innerHTML = `${confBadge}<span><i class="swatch" style="background:#10b981;"></i>Docked / Co-Crystal Ligand</span><span><i class="swatch" style="background:#f59e0b;"></i>4.5 &Aring; Pocket Shell</span><span><i class="swatch" style="background:#ef4444;"></i>Polar H-Bond (&le;3.5 &Aring;)</span>`;
+    }
+
+    v.resize();
+    if (pose && activeLigModel) {
+      if (pocketResNums.length >= 3) {
+        v.zoomTo({ model: recModel, resi: pocketResNums }, 0);
+        v.zoom(0.86);
+      } else {
+        v.zoomTo({ model: activeLigModel }, 0);
+        v.zoom(0.65);
+      }
+      const mmTxt = pose.mmgbsa !== null ? ` · MM-GBSA ${pose.mmgbsa} kcal/mol` : '';
+      const ddgTxt = (pose.ddg_human !== null && pose.ddg_human !== undefined)
+        ? ` · ΔΔG vs ATP5F1B ${pose.ddg_human >= 0 ? '+' : ''}${pose.ddg_human} kcal/mol`
+        : '';
+      hud.textContent = `${p.symbol} (${p.accession}) + ${poseKey} · Glide ${pose.dock}${mmTxt}${ddgTxt}`;
+    } else {
+      v.zoomTo({ model: recModel }, 0);
+      const aaCnt = (p.ca && p.ca.length) ? ` · ${p.ca.length} aa` : '';
+      hud.textContent = `${p.symbol} (${p.accession}) · ${smartTrunc(p.pocket || p.source, 54)}${aaCnt}`;
+    }
+    v.spin(spin3dActive ? 'y' : false);
+    v.render();
+  } catch (err) {
+    console.error('3Dmol scene error:', err);
+    if (hud) hud.textContent = '3D scene notice: ' + err.message;
   }
-  v.spin(spin3dActive ? 'y' : false);
-  v.render();
 }
 
 function zoomToPocket3D() {
   if (!viewer3d || !active3dPayload) return;
-  const poseKey = document.getElementById('mol3d-pose-sel').value;
-  if (active3dPayload.poses && active3dPayload.poses[poseKey]) {
-    viewer3d.zoomTo({ model: 1 }, 400);
+  if (activeLigModel && activePocketResi.length >= 3 && activeRecModel) {
+    viewer3d.zoomTo({ model: activeRecModel, resi: activePocketResi }, 360);
+  } else if (activeLigModel) {
+    viewer3d.zoomTo({ model: activeLigModel }, 360);
   } else if (active3dPayload.center) {
     const [x, y, z] = active3dPayload.center;
-    viewer3d.zoomTo({ within: { distance: 10, sel: { x, y, z } } }, 400);
-  } else {
-    viewer3d.zoomTo({ hetflag: true }, 400);
+    viewer3d.zoomTo({ within: { distance: 11, sel: { x, y, z } } }, 360);
+  } else if (activePocketResi.length && activeRecModel) {
+    viewer3d.zoomTo({ model: activeRecModel, resi: activePocketResi }, 360);
+  } else if (activeRecModel) {
+    viewer3d.zoomTo({ model: activeRecModel, hetflag: true }, 360);
   }
   viewer3d.render();
 }
 function resetFull3D() {
   if (!viewer3d) return;
-  viewer3d.zoomTo({}, 350);
+  viewer3d.zoomTo(activeRecModel ? { model: activeRecModel } : {}, 340);
   viewer3d.render();
 }
 function toggleContacts3D() {
@@ -3604,6 +3811,8 @@ function renderQuickGenePicker() {
   const sel = document.getElementById('exp-gene-select');
   if (!sel) return;
   const mf = (D.struct3d_manifest && D.struct3d_manifest.gene_to_key) ? D.struct3d_manifest.gene_to_key : {};
+  const dockedOpt = document.querySelector('#exp-quick-tier option[value="DOCKED"]');
+  if (dockedOpt) dockedOpt.textContent = `Offline 3D Bundled (${Object.keys(mf).length})`;
   let list = [];
   if (mode === 'DOCKED') {
     list = GENES.filter(g => mf[g.Gene]);
@@ -3616,13 +3825,13 @@ function renderQuickGenePicker() {
   } else if (mode === 'DARK') {
     list = GENES.filter(g => D.details && D.details[g.Gene] && D.details[g.Gene].predicted_fn).slice(0, 250);
   } else {
-    const flagIds = ['BPS_RS26365','BPS_RS23870','BPS_RS27110','BPS_RS19195','BPS_RS19125','BPS_RS26400','BPS_RS27105','BPS_RS19155','BPS_RS25500','BPS_RS14770'];
+    const flagIds = ['BPS_RS26365','BPS_RS23870','BPS_RS27565','BPS_RS27110','BPS_RS19195','BPS_RS19125','BPS_RS26400','BPS_RS27105','BPS_RS26940','BPS_RS30235','BPS_RS25500','BPS_RS14770','BPS_RS10980'];
     const flagGenes = flagIds.map(id => GENE_MAP.get(id)).filter(Boolean);
     const seen = new Set(flagGenes.map(g => g.Gene));
     list = [...flagGenes, ...GENES.filter(g => !seen.has(g.Gene)).slice(0, 180)];
   }
   sel.innerHTML = list.map(g =>
-    `<option value="${escAttr(g.Gene)}">${esc(g.Symbol || g.Gene)} (${esc(g.Gene)}) · P=${num(g.Target_Priority,1)} · ${(g.Product || '').slice(0, 36)}</option>`
+    `<option value="${escAttr(g.Gene)}">${esc(g.Symbol || g.Gene)} (${esc(g.Gene)}) · P=${num(g.Target_Priority,1)} · ${esc(smartTrunc(g.Product || '', 36))}</option>`
   ).join('');
   if (currentGene && list.some(g => g.Gene === currentGene.Gene)) sel.value = currentGene.Gene;
 }
@@ -3679,7 +3888,7 @@ function selectGene(geneKey, preferredLigand = null) {
 
 function updatePublicCrossRefBar(g, det) {
   document.getElementById('pubbar-locus-pill').textContent =
-    `${g.Gene}${g.Legacy ? ' ('+g.Legacy+')' : ''}${g.Symbol ? ' · '+g.Symbol : ''} · Chr ${g.Chr || '?'}:${g.Start || '?'}..${g.End || '?'} (${g.Strand || '+'})`;
+    `${g.Gene}${g.Legacy ? ' ('+g.Legacy+')' : ''}${g.Symbol ? ' · '+g.Symbol : ''} · ${fmtChr(g.Chr)}:${(g.Start || 0).toLocaleString()}..${(g.End || 0).toLocaleString()} (${g.Strand || '+'})`;
   const links = [];
   links.push(`<a class="xref-pill" href="api/v1/genes/${encodeURIComponent(g.Gene)}.json" target="_blank" rel="noopener">Static JSON API &nearr;</a>`);
   links.push(`<a class="xref-pill" href="https://www.ncbi.nlm.nih.gov/gene/?term=${encodeURIComponent(g.Gene)}" target="_blank" rel="noopener">NCBI Gene</a>`);
@@ -3709,23 +3918,63 @@ function updatePublicCrossRefBar(g, det) {
 function renderDualBiologicalTrack(g, det) {
   const wrap = document.getElementById('gene-track-svg-wrap');
   if (!wrap) return;
-  const W = 1120, H = 172;
+  const W = 1160, H = 190;
   const aaLen = Math.max(60, (det.alphafold_pae && det.alphafold_pae.seq_length)
     ? det.alphafold_pae.seq_length
     : Math.round(((g.End || 900) - (g.Start || 0)) / 3));
-  const x0 = 135, x1 = W - 28, spanW = x1 - x0;
+  const x0 = 172, x1 = W - 26, spanW = x1 - x0;
   const aaToX = pos => x0 + Math.max(0, Math.min(1, pos / aaLen)) * spanW;
 
-  // Track A: Protein sequence, InterPro capsules, SiteMap pocket ticks, Variant lollipops
-  const domains = (det.interpro || []).filter(d => d.start_pos && d.end_pos);
+  // Track A: De-overlap InterPro capsules across up to 2 clean lanes
+  const rawDomains = (det.interpro || []).filter(d => d.start_pos && d.end_pos);
+  const dbRank = db => {
+    const s = String(db || '').toLowerCase();
+    if (s.includes('pfam')) return 0;
+    if (s.includes('cdd') || s.includes('ncbifam') || s.includes('tigr')) return 1;
+    if (s.includes('smart') || s.includes('prosite')) return 2;
+    return 3;
+  };
+  const sortedDomains = [...rawDomains].sort((a, b) => {
+    const ra = dbRank(a.source_db), rb = dbRank(b.source_db);
+    if (ra !== rb) return ra - rb;
+    return (a.start_pos - b.start_pos) || ((b.end_pos - b.start_pos) - (a.end_pos - a.start_pos));
+  });
+
+  // Deduplicate nearly identical spans (>65% overlap with an already accepted domain) & pack into <= 2 lanes
+  const chosenDomains = [];
+  const laneEnds = [-999, -999];
+  for (const d of sortedDomains) {
+    const lenD = Math.max(1, d.end_pos - d.start_pos);
+    const isDup = chosenDomains.some(c => {
+      const ov = Math.max(0, Math.min(d.end_pos, c.end_pos) - Math.max(d.start_pos, c.start_pos));
+      const lenC = Math.max(1, c.end_pos - c.start_pos);
+      return (ov / Math.min(lenD, lenC)) > 0.68;
+    });
+    if (isDup && chosenDomains.length >= 2) continue;
+    const sx = aaToX(d.start_pos), ex = Math.max(sx + 8, aaToX(d.end_pos));
+    let lane = -1;
+    if (sx >= laneEnds[0] + 4) lane = 0;
+    else if (sx >= laneEnds[1] + 4) lane = 1;
+    if (lane === -1) continue;
+    laneEnds[lane] = ex;
+    chosenDomains.push({ ...d, sx, ex, lane });
+    if (chosenDomains.length >= 8) break;
+  }
+  const useTwoLanes = chosenDomains.some(d => d.lane === 1);
+
   const domColors = ['#00709b', '#0d9488', '#7c3aed', '#b06000', '#2563eb', '#db2777'];
-  const domRects = domains.slice(0, 7).map((d, idx) => {
-    const sx = aaToX(d.start_pos), ex = Math.max(sx + 6, aaToX(d.end_pos));
+  const domRects = chosenDomains.map((d, idx) => {
     const col = domColors[idx % domColors.length];
-    const lbl = (d.entry_name || d.accession || '').slice(0, Math.max(6, Math.floor((ex - sx) / 6.2)));
-    return `<g class="dom-cap" style="cursor:pointer;" onmousemove="showPlotTip(event,'${escAttr(d.entry_name || d.accession)}',['${escAttr(d.source_db || 'InterPro')} · ${escAttr(d.accession)} (${d.start_pos}–${d.end_pos} aa)','${d.is_interpro_n ? 'Deep-Learning InterPro-N annotation' : 'Curated signature'}'])" onmouseleave="hidePlotTip()" onclick="focusResidueRange3D(${d.start_pos},${d.end_pos})">
-      <rect x="${sx.toFixed(1)}" y="34" width="${(ex - sx).toFixed(1)}" height="20" rx="5" fill="${col}" fill-opacity="0.86"/>
-      ${(ex - sx) > 42 ? `<text x="${((sx + ex) / 2).toFixed(1)}" y="48" text-anchor="middle" font-size="10" font-weight="600" fill="#ffffff">${esc(lbl)}</text>` : ''}
+    const w = d.ex - d.sx;
+    const yRect = useTwoLanes ? (d.lane === 0 ? 27 : 45) : 34;
+    const hRect = useTwoLanes ? 15 : 20;
+    const yTxt = useTwoLanes ? (yRect + 11) : 48;
+    const maxChars = Math.floor((w - 10) / 6.1);
+    const rawName = (d.entry_name || d.accession || '').replace(/_/g, ' ');
+    const lbl = maxChars >= 7 ? smartTrunc(rawName, maxChars) : '';
+    return `<g class="dom-cap" style="cursor:pointer;" onmousemove="showPlotTip(event,'${escAttr(d.entry_name || d.accession)}',['${escAttr(d.source_db || 'InterPro')} · ${escAttr(d.accession)} (${d.start_pos}–${d.end_pos} aa)','${d.is_interpro_n ? 'Deep-Learning InterPro-N annotation' : 'Curated signature (Click to zoom in 3D)'}'])" onmouseleave="hidePlotTip()" onclick="focusResidueRange3D(${d.start_pos},${d.end_pos})">
+      <rect x="${d.sx.toFixed(1)}" y="${yRect}" width="${w.toFixed(1)}" height="${hRect}" rx="4.5" fill="${col}" fill-opacity="0.88"/>
+      ${lbl ? `<text x="${((d.sx + d.ex) / 2).toFixed(1)}" y="${yTxt}" text-anchor="middle" font-size="9.6" font-weight="600" fill="#ffffff">${esc(lbl)}</text>` : ''}
     </g>`;
   }).join('');
 
@@ -3733,14 +3982,16 @@ function renderDualBiologicalTrack(g, det) {
   let pocketTicks = '';
   if (det.sitemap && det.sitemap[0] && det.sitemap[0].Pocket_Residues) {
     const pNums = (det.sitemap[0].Pocket_Residues.match(/\d+/g) || []).map(Number);
+    const yTick0 = useTwoLanes ? 61 : 56;
     pocketTicks = pNums.map(rn => {
       const px = aaToX(rn);
-      return `<line x1="${px.toFixed(1)}" y1="56" x2="${px.toFixed(1)}" y2="63" stroke="#d97706" stroke-width="1.8"/>`;
+      return `<line x1="${px.toFixed(1)}" y1="${yTick0}" x2="${px.toFixed(1)}" y2="${yTick0 + 6}" stroke="#d97706" stroke-width="1.8"/>`;
     }).join('');
   }
 
   // Expressed coding variant lollipops for this gene
   const gVars = VARIANTS_BY_GENE.get(g.Gene) || [];
+  const yStemBase = useTwoLanes ? 27 : 34;
   const varStems = gVars.slice(0, 40).map(v => {
     const m = String(v.aa_change || '').match(/(\d+)/);
     const pos = m ? parseInt(m[1], 10) : Math.round(aaLen * 0.5);
@@ -3748,10 +3999,10 @@ function renderDualBiologicalTrack(g, det) {
     const isKnown = Boolean(v.matches_known_mutation);
     const isMis = v.effect === 'missense' || v.effect === 'nonsense';
     const col = isKnown ? '#c5221f' : (isMis ? '#d97706' : '#64748b');
-    const r = isKnown ? 5.2 : 3.6;
-    const yTop = isKnown ? 12 : 17;
-    return `<g style="cursor:pointer;" onmousemove="showPlotTip(event,'${escAttr(g.Symbol || g.Gene)} ${escAttr(v.aa_change || v.effect)}',['Pos ${v.Chr}:${v.POS} ${escAttr(v.REF)}>${escAttr(v.ALT)} · AC=${v.AC}/${v.AN}','Effect: ${escAttr(v.effect)}${isKnown ? ' · Clinical resistance match: '+escAttr(v.matches_known_mutation) : ''}'])" onmouseleave="hidePlotTip()" onclick="focusResidueRange3D(${pos},${pos})">
-      <line x1="${vx.toFixed(1)}" y1="${yTop}" x2="${vx.toFixed(1)}" y2="34" stroke="${col}" stroke-width="1.4"/>
+    const r = isKnown ? 5.0 : 3.5;
+    const yTop = isKnown ? 12 : 16;
+    return `<g style="cursor:pointer;" onmousemove="showPlotTip(event,'${escAttr(g.Symbol || g.Gene)} ${escAttr(v.aa_change || v.effect)}',['${escAttr(fmtChr(v.Chr))}:${v.POS} ${escAttr(v.REF)}>${escAttr(v.ALT)} · AC=${v.AC}/${v.AN}','Effect: ${escAttr(v.effect)}${isKnown ? ' · Clinical resistance match: '+escAttr(v.matches_known_mutation) : ''}'])" onmouseleave="hidePlotTip()" onclick="focusResidueRange3D(${pos},${pos})">
+      <line x1="${vx.toFixed(1)}" y1="${yTop}" x2="${vx.toFixed(1)}" y2="${yStemBase}" stroke="${col}" stroke-width="1.4"/>
       <circle cx="${vx.toFixed(1)}" cy="${yTop}" r="${r}" fill="${col}" stroke="#ffffff" stroke-width="1"/>
     </g>`;
   }).join('');
@@ -3773,53 +4024,58 @@ function renderDualBiologicalTrack(g, det) {
   const operonInfo = (g.Operon_ID && D.atlas && D.atlas.operons && D.atlas.operons[g.Operon_ID])
     ? D.atlas.operons[g.Operon_ID] : null;
 
+  let lastGeneLblRight = -999;
   const geneArrows = nbrs.map(nb => {
     const gx0 = gToX(nb.Start || minStart);
     const gx1 = Math.max(gx0 + 18, gToX(nb.End || (minStart + 300)));
     const gw = gx1 - gx0;
     const head = Math.min(10, gw * 0.35);
-    const yMid = 122, hHalf = 11;
+    const yMid = 132, hHalf = 11;
     const pts = nb.Strand === '-'
       ? `${(gx0 + head).toFixed(1)},${yMid - hHalf} ${gx1.toFixed(1)},${yMid - hHalf} ${gx1.toFixed(1)},${yMid + hHalf} ${(gx0 + head).toFixed(1)},${yMid + hHalf} ${gx0.toFixed(1)},${yMid}`
       : `${gx0.toFixed(1)},${yMid - hHalf} ${(gx1 - head).toFixed(1)},${yMid - hHalf} ${gx1.toFixed(1)},${yMid} ${(gx1 - head).toFixed(1)},${yMid + hHalf} ${gx0.toFixed(1)},${yMid + hHalf}`;
     const isSelf = nb.Gene === g.Gene;
     const sameOp = g.Operon_ID && nb.Operon_ID === g.Operon_ID;
     const fill = isSelf ? '#c5221f' : (sameOp ? '#00709b' : (nb.Island_ID ? '#b06000' : '#94a3b8'));
-    const lbl = nb.Symbol || nb.Gene.replace('BPS_', '');
-    return `<g style="cursor:pointer;" onclick="selectGene('${escAttr(nb.Gene)}')" onmousemove="showPlotTip(event,'${escAttr(nb.Symbol || nb.Gene)} (${escAttr(nb.Gene)})',['${escAttr(nb.Product || '')}','Chr ${nb.Chr}:${nb.Start}–${nb.End} (${nb.Strand}) · Operon: ${escAttr(nb.Operon_ID || 'singleton')}${nb.Island_ID ? ' · Island '+escAttr(nb.Island_ID) : ''}'])" onmouseleave="hidePlotTip()">
+    const lbl = smartTrunc(nb.Symbol || nb.Gene.replace('BPS_', ''), 12);
+    const cxTxt = (gx0 + gx1) / 2;
+    const estHalfW = lbl.length * 3.1;
+    const canLabel = (isSelf || gw >= 34) && (cxTxt - estHalfW >= lastGeneLblRight + 4);
+    if (canLabel) lastGeneLblRight = cxTxt + estHalfW;
+    return `<g style="cursor:pointer;" onclick="selectGene('${escAttr(nb.Gene)}')" onmousemove="showPlotTip(event,'${escAttr(nb.Symbol || nb.Gene)} (${escAttr(nb.Gene)})',['${escAttr(nb.Product || '')}','${escAttr(fmtChr(nb.Chr))}:${(nb.Start||0).toLocaleString()}–${(nb.End||0).toLocaleString()} (${nb.Strand}) · Operon: ${escAttr(nb.Operon_ID || 'singleton')}${nb.Island_ID ? ' · Island '+escAttr(nb.Island_ID) : ''}'])" onmouseleave="hidePlotTip()">
       <polygon points="${pts}" fill="${fill}" fill-opacity="${isSelf ? '0.96' : '0.80'}" stroke="${isSelf ? '#111315' : '#ffffff'}" stroke-width="${isSelf ? '1.6' : '0.8'}"/>
-      ${gw > 38 ? `<text x="${((gx0 + gx1) / 2).toFixed(1)}" y="148" text-anchor="middle" font-size="9.8" font-weight="${isSelf ? '700' : '500'}" fill="${isSelf ? '#c5221f' : '#475569'}">${esc(lbl.slice(0, 12))}</text>` : ''}
+      ${canLabel ? `<text x="${cxTxt.toFixed(1)}" y="158" text-anchor="middle" font-size="9.8" font-weight="${isSelf ? '700' : '500'}" fill="${isSelf ? '#c5221f' : '#475569'}">${esc(lbl)}</text>` : ''}
     </g>`;
   }).join('');
 
   const opSummary = operonInfo
-    ? `Operon ${g.Operon_ID} (${operonInfo[0]} co-transcribed loci)`
+    ? `Operon ${g.Operon_ID} (${operonInfo[0]} loci)`
     : 'Singleton transcript';
   const islSummary = g.Island_ID ? ` · Genomic Island ${g.Island_ID} (GC ${num(g.GC,1)}%)` : ` · GC ${num(g.GC,1)}% (GC3 ${num(g.GC3,1)}%)`;
-  const spSummary = ` · B.thai: ${g.Bthai_ortholog ? num(g.Bthai_pident,0)+'% id' : 'absent'} · B.mallei: ${g.In_Bmallei ? 'conserved' : 'absent'}`;
+  const spSummary = ` · B. thailandensis: ${g.Bthai_ortholog ? num(g.Bthai_pident,0)+'% id' : 'absent'} · B. mallei: ${g.In_Bmallei ? 'conserved' : 'absent'}`;
 
   wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="Protein domain and chromosomal operon track">
     <!-- Track A Label -->
-    <text x="8" y="32" font-size="11" font-weight="700" fill="#202124">Protein Architecture</text>
-    <text x="8" y="47" font-size="10" fill="#5f6368">${aaLen} aa · ${domains.length} InterPro</text>
-    <text x="8" y="61" font-size="9.5" fill="#80868b">${gVars.length} RNA-seq variants</text>
+    <text x="10" y="34" font-size="11.2" font-weight="700" fill="#202124">Protein Architecture</text>
+    <text x="10" y="49" font-size="10" fill="#5f6368">${aaLen} aa · ${rawDomains.length} InterPro sigs</text>
+    <text x="10" y="63" font-size="9.5" fill="#80868b">${gVars.length} RNA-seq coding variants</text>
     <rect x="${x0}" y="41" width="${spanW}" height="6" rx="3" fill="#e2e8f0"/>
     ${domRects}
     ${pocketTicks}
     ${varStems}
-    <text x="${x0}" y="74" font-size="9.5" font-family="monospace" fill="#80868b">1 aa</text>
-    <text x="${(x0 + spanW * 0.5).toFixed(1)}" y="74" text-anchor="middle" font-size="9.5" font-family="monospace" fill="#80868b">${Math.round(aaLen / 2)} aa ${det.alphafold_pae ? '· AFv6 mean pLDDT '+det.alphafold_pae.mean_plddt+' ('+det.alphafold_pae.n_rigid_domains+' PAE rigid domains)' : ''}</text>
-    <text x="${x1}" y="74" text-anchor="end" font-size="9.5" font-family="monospace" fill="#80868b">${aaLen} aa</text>
+    <text x="${x0}" y="80" font-size="9.5" font-family="monospace" fill="#80868b">1 aa</text>
+    <text x="${(x0 + spanW * 0.5).toFixed(1)}" y="80" text-anchor="middle" font-size="9.5" font-family="monospace" fill="#80868b">${Math.round(aaLen / 2)} aa ${det.alphafold_pae && det.alphafold_pae.mean_plddt ? '· AFv6 mean pLDDT '+det.alphafold_pae.mean_plddt+' ('+det.alphafold_pae.n_rigid_domains+' PAE domains)' : ''}</text>
+    <text x="${x1}" y="80" text-anchor="end" font-size="9.5" font-family="monospace" fill="#80868b">${aaLen} aa</text>
 
-    <line x1="8" y1="88" x2="${x1}" y2="88" stroke="#ebeef2" stroke-dasharray="3,3"/>
+    <line x1="10" y1="95" x2="${x1}" y2="95" stroke="#ebeef2" stroke-dasharray="3,3"/>
 
     <!-- Track B Label -->
-    <text x="8" y="114" font-size="11" font-weight="700" fill="#202124">Operon &amp; Chromosome</text>
-    <text x="8" y="129" font-size="10" fill="#5f6368">Chr ${esc(g.Chr)}:${(minStart / 1e6).toFixed(3)} Mb</text>
-    <text x="8" y="143" font-size="9.5" fill="#00709b">${esc(opSummary.slice(0, 24))}</text>
-    <line x1="${x0}" y1="122" x2="${x1}" y2="122" stroke="#cbd5e1" stroke-width="2"/>
+    <text x="10" y="122" font-size="11.2" font-weight="700" fill="#202124">Operon &amp; Chromosome</text>
+    <text x="10" y="137" font-size="10" fill="#5f6368">${esc(fmtChr(g.Chr))} &middot; ${(minStart / 1e6).toFixed(3)} Mb</text>
+    <text x="10" y="151" font-size="9.5" font-weight="600" fill="#00709b">${esc(opSummary)}</text>
+    <line x1="${x0}" y1="132" x2="${x1}" y2="132" stroke="#cbd5e1" stroke-width="2"/>
     ${geneArrows}
-    <text x="${x0}" y="165" font-size="9.5" fill="#5f6368"><tspan fill="#c5221f" font-weight="700">&#9632;</tspan> Active locus &nbsp; <tspan fill="#00709b" font-weight="700">&#9632;</tspan> Shared operon &nbsp; <tspan fill="#b06000" font-weight="700">&#9632;</tspan> Genomic island${esc(islSummary)}${esc(spSummary)}</text>
+    <text x="${x0}" y="178" font-size="9.5" fill="#5f6368"><tspan fill="#c5221f" font-weight="700">&#9632;</tspan> Active locus &nbsp; <tspan fill="#00709b" font-weight="700">&#9632;</tspan> Shared operon &nbsp; <tspan fill="#b06000" font-weight="700">&#9632;</tspan> Genomic island${esc(islSummary)}${esc(spSummary)}</text>
   </svg>`;
   attachSvgHud('gene-track-svg-wrap', `BPS_${g.Gene}_Track`, `${g.Symbol || g.Gene} Architecture & Operon Track`);
 }
@@ -3851,13 +4107,13 @@ function renderGeneScorecardPanel(g, det) {
     const maxTpm = Math.max(...pairs.map(p => p[1]), 1);
     const bars = pairs.map(([c, val], i) => {
       const y = 4 + i * 21;
-      const w = Math.max(3, (val / maxTpm) * 195);
+      const w = Math.max(3, (val / maxTpm) * 204);
       const col = COND_COLORS[c] || '#00709b';
-      return `<text x="0" y="${y + 12}" font-size="10.2" fill="#5f6368">${esc((COND_LABELS[c] || c).slice(0, 23))}</text>
-        <rect x="138" y="${y + 1}" width="${w.toFixed(1)}" height="14" rx="3.5" fill="${col}" fill-opacity="0.86"/>
-        <text x="${(144 + w).toFixed(1)}" y="${y + 12}" font-size="10" font-family="monospace" fill="#202124">${val.toFixed(1)}</text>`;
+      return `<text x="158" y="${y + 12}" text-anchor="end" font-size="10.2" fill="#5f6368">${esc(COND_LABELS[c] || c)}</text>
+        <rect x="166" y="${y + 1}" width="${w.toFixed(1)}" height="14" rx="3.5" fill="${col}" fill-opacity="0.88"/>
+        <text x="${(172 + w).toFixed(1)}" y="${y + 12}" font-size="10" font-family="monospace" fill="#202124">${val.toFixed(1)}</text>`;
     }).join('');
-    exprSvg = `<svg viewBox="0 0 400 ${pairs.length * 21 + 8}" width="100%" height="${pairs.length * 21 + 8}">${bars}</svg>`;
+    exprSvg = `<svg viewBox="0 0 432 ${pairs.length * 21 + 8}" width="100%" height="${pairs.length * 21 + 8}">${bars}</svg>`;
   }
 
   // Full-genome 6-contrast DESeq2 strip
@@ -3886,7 +4142,7 @@ function renderGeneScorecardPanel(g, det) {
   // Function, Predicted dark-matter function, Protein features & Linked Drugs
   const notes = [];
   if (det.function_text) {
-    notes.push(`<div><strong>UniProt Function:</strong> ${esc(det.function_text.slice(0, 260))}${det.function_text.length > 260 ? '…' : ''}</div>`);
+    notes.push(`<div><strong>UniProt Function:</strong> ${esc(smartTrunc(det.function_text, 260))}</div>`);
   }
   if (det.predicted_fn) {
     const pf = det.predicted_fn;
@@ -3896,11 +4152,11 @@ function renderGeneScorecardPanel(g, det) {
     </div>`);
   }
   const featBits = [];
-  if (g.Accessibility) featBits.push(`Access: ${esc(g.Accessibility)}`);
+  if (g.Accessibility) featBits.push(esc(g.Accessibility));
   if (g.n_transmembrane) featBits.push(`${g.n_transmembrane} TM helices`);
   if (g.signal_peptide) featBits.push('Signal peptide');
   if (g.n_active_site || g.n_binding_site) featBits.push(`${g.n_active_site||0} active / ${g.n_binding_site||0} binding sites`);
-  if (featBits.length) notes.push(`<div><strong>Protein Topology:</strong> ${featBits.join(' · ')}</div>`);
+  if (featBits.length) notes.push(`<div><strong>Localization &amp; Topology:</strong> ${featBits.join(' · ')}</div>`);
 
   if (det.gene_drugs && det.gene_drugs.length) {
     const d0 = det.gene_drugs[0].drug;
@@ -3912,11 +4168,16 @@ function renderGeneScorecardPanel(g, det) {
     notes.push(`<div style="color:var(--crimson);"><strong>Curated AMR Mutations:</strong> ${det.resistance_mutations.map(m => `${esc(m.drug)} (${esc(m.change)})`).join('; ')}</div>`);
   }
 
+  const modTags = [g.Module, g.Gene_Cluster].filter(Boolean).join(' · ') || `${fmtChr(g.Chr)} (${g.Strand || '+'})`;
+  const pocketSub = sm0
+    ? ((sm0.Dscore || 0) >= 0.98 ? 'Druggable cavity' : 'Sub-druggable pocket')
+    : (g.Druggable_Family ? smartTrunc(g.Druggable_Family, 22) : 'Annotated CDS');
+
   panel.innerHTML = `
     <div>
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;">
         <h3 style="margin:0;font-size:1.08rem;font-weight:700;">${esc(g.Symbol || g.Gene)} <span class="mono" style="font-size:0.82rem;color:var(--ink-2);font-weight:500;">${esc(g.Gene)}${g.Legacy ? ' · '+esc(g.Legacy) : ''}</span></h3>
-        <span class="mono" style="font-size:0.72rem;color:var(--ink-3);">${esc(g.Module || 'Unassigned')} · ${esc(g.Gene_Cluster || '—')}</span>
+        <span class="mono" style="font-size:0.72rem;color:var(--ink-3);">${esc(modTags)}</span>
       </div>
       <div style="font-size:0.81rem;color:var(--ink-2);margin-top:2px;">${esc(g.Product || 'Uncharacterized protein')}</div>
     </div>
@@ -3935,7 +4196,7 @@ function renderGeneScorecardPanel(g, det) {
       <div class="m-tile">
         <span class="m-lbl" data-term="dscore">3D / Pocket</span>
         <div class="m-val" style="font-size:0.88rem;">${esc(structMetric)}</div>
-        <div class="m-sub">${sm0 ? esc(sm0.Druggability_Class) : (g.Druggable_Family ? esc(g.Druggable_Family.slice(0,18)) : '—')}</div>
+        <div class="m-sub">${esc(pocketSub)}</div>
       </div>
       <div class="m-tile">
         <span class="m-lbl" data-term="kpi_essential">TraDIS K96243</span>
@@ -3977,16 +4238,16 @@ function renderGeneEvidenceCard(g, det) {
   if (mmRows.length) {
     blocks.push(`<div>
       <h3 style="font-size:0.88rem;margin:0 0 6px;">Schrödinger Glide SP &amp; Prime MM-GBSA Selectivity vs. Human ATP5F1B (${mmRows.length} Complexes)</h3>
-      <div class="table-wrap" style="max-height:210px;"><table>
-        <thead><tr><th>3D</th><th>Compound</th><th>Glide SP</th><th>Bacterial &Delta;G</th><th>Human ATP5F1B &Delta;G</th><th>&Delta;&Delta;G Sel.</th><th>Window</th></tr></thead>
+      <div class="table-wrap" style="max-height:215px;"><table>
+        <thead><tr><th>3D</th><th>Compound</th><th>Glide SP</th><th>Bact. &Delta;G</th><th>Human &Delta;G</th><th>&Delta;&Delta;G Sel.</th><th>Window</th></tr></thead>
         <tbody>${mmRows.map(r => `<tr>
           <td><button class="btn-subtle" style="height:24px;padding:0 8px;" onclick="jumpToGene('${escAttr(g.Gene)}','${escAttr(r.Compound)}')">Pose</button></td>
           <td><strong>${esc(r.Compound)}</strong></td>
           <td class="mono">${num(r.Docking_Score_kcal_mol,2)}</td>
           <td class="mono">${num(r.MMGBSA_dG_Bind_kcal_mol,2)}</td>
           <td class="mono">${num(r.Human_ATP5F1B_dG_Bind_kcal_mol,2)}</td>
-          <td class="mono"><strong>${num(r.ddG_Selectivity_vs_ATP5F1B,2)}</strong></td>
-          <td><span class="pill ${(r.Selectivity_Window||'').startsWith('Selective')?'pill-ok':((r.Selectivity_Window||'').startsWith('Off')?'pill-bad':'pill-warn')}">${esc(r.Selectivity_Window)}</span></td>
+          <td class="mono"><strong>${r.ddG_Selectivity_vs_ATP5F1B !== null && r.ddG_Selectivity_vs_ATP5F1B !== undefined ? (r.ddG_Selectivity_vs_ATP5F1B >= 0 ? '+' : '') + num(r.ddG_Selectivity_vs_ATP5F1B,2) : '—'}</strong></td>
+          <td><span class="pill ${(r.Selectivity_Window||'').startsWith('Selective')?'pill-ok':((r.Selectivity_Window||'').startsWith('Off')?'pill-bad':'pill-warn')}" title="${escAttr(r.Selectivity_Window)}">${esc(shortWindowLbl(r.Selectivity_Window))}</span></td>
         </tr>`).join('')}</tbody>
       </table></div>
     </div>`);
@@ -4204,12 +4465,12 @@ function renderCodingVariants() {
     return `<tr class="clickable" onclick="jumpToGene('${escAttr(v.Gene)}')">
       <td class="mono">${esc(v.Gene)}</td>
       <td><strong>${esc(v.Symbol)}</strong></td>
-      <td class="mono">${esc(v.Chr)}:${v.POS} ${esc(v.REF)}&gt;${esc(v.ALT)}</td>
+      <td class="mono">${esc(fmtChr(v.Chr))}:${v.POS} ${esc(v.REF)}&gt;${esc(v.ALT)}</td>
       <td class="mono"><strong>${esc(v.aa_change)}</strong></td>
       <td><span class="pill ${v.effect==='nonsense'?'pill-bad':(v.effect==='missense'?'pill-warn':'pill-neutral')}">${esc(v.effect)}</span></td>
       <td class="mono" data-sort="${v.AC || 0}">${v.AC}/${v.AN}</td>
       <td>${amrBadge}</td>
-      <td>${esc((v.Product || '').slice(0, 48))}</td>
+      <td>${esc(smartTrunc(v.Product || '', 50))}</td>
     </tr>`;
   }).join('');
 }
@@ -4253,7 +4514,7 @@ function renderFullGeneCatalogue() {
       <td class="mono">${esc(g.Gene)}</td>
       <td class="mono">${esc(g.Legacy)}</td>
       <td><strong>${esc(g.Symbol)}</strong></td>
-      <td>${esc((g.Product || '').slice(0, 56))}</td>
+      <td>${esc(smartTrunc(g.Product || '', 58))}</td>
       <td class="mono" data-sort="${g.Target_Priority ?? -1}">${num(g.Target_Priority, 1)}</td>
       <td>${esc(g.Target_Tier)}</td>
       <td class="mono" data-sort="${g.host_log2FC ?? -99}">${num(g.host_log2FC, 2)}</td>
@@ -4295,7 +4556,7 @@ function renderSampleAtlas() {
   const xMin = Math.min(...xs), xMax = Math.max(...xs, xMin + 0.1);
   const yMin = Math.min(...ys), yMax = Math.max(...ys, yMin + 0.1);
 
-  const W = 660, H = 430, padL = 46, padR = 22, padT = 20, padB = 38;
+  const W = 660, H = 438, padL = 50, padR = 22, padT = 32, padB = 40;
   const sx = v => padL + ((v - xMin) / (xMax - xMin)) * (W - padL - padR);
   const sy = v => H - padB - ((v - yMin) / (yMax - yMin)) * (H - padT - padB);
 
@@ -4364,21 +4625,24 @@ function renderSampleRadar(s) {
   const axes = ['Transport','Secretion','Stress','Membrane','Motility','Regulation'];
   const vals = axes.map(a => Number(s[a] || 0));
   const minV = 4, maxV = 12;
-  const cx = 85, cy = 82, R = 58;
+  const cx = 119, cy = 98, R = 56;
   const pts = vals.map((v, i) => {
     const ang = -Math.PI / 2 + (i * 2 * Math.PI) / axes.length;
     const f = Math.max(0.12, Math.min(1, (v - minV) / (maxV - minV)));
-    return [cx + R * f * Math.cos(ang), cy + R * f * Math.sin(ang), cx + (R + 16) * Math.cos(ang), cy + (R + 16) * Math.sin(ang)];
+    const lRad = (i === 0 || i === 3) ? (R + 15) : (R + 10);
+    return [cx + R * f * Math.cos(ang), cy + R * f * Math.sin(ang), cx + lRad * Math.cos(ang), cy + lRad * Math.sin(ang)];
   });
   const poly = pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
   const spokes = axes.map((a, i) => {
     const ang = -Math.PI / 2 + (i * 2 * Math.PI) / axes.length;
+    const anchor = (i === 0 || i === 3) ? 'middle' : (i < 3 ? 'start' : 'end');
+    const dy = i === 0 ? -2 : (i === 3 ? 6 : 3);
     return `<line x1="${cx}" y1="${cy}" x2="${(cx + R * Math.cos(ang)).toFixed(1)}" y2="${(cy + R * Math.sin(ang)).toFixed(1)}" stroke="#e2e8f0"/>
-      <text x="${pts[i][2].toFixed(1)}" y="${(pts[i][3] + 3).toFixed(1)}" text-anchor="middle" font-size="9.5" fill="#475569">${a.slice(0,6)}</text>`;
+      <text x="${pts[i][2].toFixed(1)}" y="${(pts[i][3] + dy).toFixed(1)}" text-anchor="${anchor}" font-size="9.8" font-weight="600" fill="#475569">${a}</text>`;
   }).join('');
 
   document.getElementById('sa-radar-wrap').innerHTML = `
-    <svg width="175" height="164" viewBox="0 0 175 164" style="border:1px solid var(--line-soft);border-radius:10px;background:#fbfcfd;flex-shrink:0;">
+    <svg width="238" height="196" viewBox="0 0 238 196" style="border:1px solid var(--line-soft);border-radius:10px;background:#fbfcfd;flex-shrink:0;">
       <circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#e2e8f0"/>
       <circle cx="${cx}" cy="${cy}" r="${(R * 0.6).toFixed(1)}" fill="none" stroke="#ebeef2" stroke-dasharray="2,2"/>
       ${spokes}
@@ -4428,8 +4692,8 @@ function renderGeneAtlas() {
 
   const c = document.getElementById('gene-umap-canvas');
   if (!c) return;
-  const ctx = c.getContext('2d');
-  const W = c.width, H = c.height, pad = 28;
+  const W = 680, H = 470, pad = 28;
+  const ctx = setupHiDpiCanvas(c, W, H);
   ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, W, H);
@@ -4509,8 +4773,10 @@ function findNearestGeneUmapPt(e) {
   const c = document.getElementById('gene-umap-canvas');
   if (!c || !geneUmapScreenPts.length) return null;
   const r = c.getBoundingClientRect();
-  const mx = ((e.clientX - r.left) / r.width) * c.width;
-  const my = ((e.clientY - r.top) / r.height) * c.height;
+  const lw = parseFloat(c.dataset.logicalW || '680');
+  const lh = parseFloat(c.dataset.logicalH || '470');
+  const mx = ((e.clientX - r.left) / r.width) * lw;
+  const my = ((e.clientY - r.top) / r.height) * lh;
   let best = null, bestD2 = 64;
   for (let i = 0; i < geneUmapScreenPts.length; i++) {
     const p = geneUmapScreenPts[i];
@@ -4582,7 +4848,7 @@ function renderStudiesAndInHost() {
   const virOnly = document.getElementById('inhost-vir-only').checked;
   const ih = ((D.atlas && D.atlas.in_host_top) ? D.atlas.in_host_top : []).filter(r => !virOnly || r.Is_Virulence == 1);
   if (!ih.length) return;
-  const W = 920, H = 340, padL = 55, padR = 24, padT = 20, padB = 38;
+  const W = 920, H = 350, padL = 58, padR = 24, padT = 32, padB = 38;
   const maxX = Math.max(...ih.map(r => r.log2FoldChange || 1), 4);
   const maxY = Math.max(...ih.map(r => r.Centrality || 0.01), 0.1);
   const sx = v => padL + (Math.max(0, v) / maxX) * (W - padL - padR);
@@ -4634,8 +4900,8 @@ function renderDePlot() {
   const nlpCut = -Math.log10(fdrCut);
   const c = document.getElementById('de-canvas');
   if (!c || !OM.de_by_gene) return;
-  const ctx = c.getContext('2d');
-  const W = c.width, H = c.height, padL = 52, padR = 22, padT = 22, padB = 40;
+  const W = 700, H = 460, padL = 64, padR = 24, padT = 26, padB = 46;
+  const ctx = setupHiDpiCanvas(c, W, H);
   ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, W, H);
@@ -4707,21 +4973,53 @@ function renderDePlot() {
   });
 
   topLabeled.sort((a, b) => (Math.abs(b.lfc) * b.nlp) - (Math.abs(a.lfc) * a.nlp));
-  ctx.fillStyle = '#1e293b';
-  ctx.font = '600 10.5px sans-serif';
-  topLabeled.slice(0, 14).forEach(p => {
-    ctx.fillText(p.g.Symbol || p.g.Gene, Math.min(W - 68, p.px + 5), Math.max(padT + 11, p.py - 4));
+  ctx.fillStyle = '#0f172a';
+  ctx.font = '600 10.5px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+  ctx.textAlign = 'left';
+  const placedBoxes = [];
+  for (const p of topLabeled) {
+    if (placedBoxes.length >= 14) break;
+    const lbl = p.g.Symbol || p.g.Gene;
+    const tw = ctx.measureText(lbl).width;
+    const lx = Math.max(padL + 4, Math.min(W - padR - tw - 4, p.px + 6));
+    const ly = Math.max(padT + 12, Math.min(H - padB - 6, p.py - 5));
+    const collides = placedBoxes.some(b => Math.abs(lx - b.x) < (tw + b.w) * 0.55 && Math.abs(ly - b.y) < 13);
+    if (collides) continue;
+    placedBoxes.push({ x: lx, y: ly, w: tw });
+    ctx.fillText(lbl, lx, ly);
+  }
+
+  // Axis tick marks & values
+  ctx.fillStyle = '#64748b';
+  ctx.font = '500 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.textAlign = 'center';
+  const xTicks = mode === 'volcano' ? [-8, -4, -2, 0, 2, 4, 8] : [0, 1, 2, 3, 4, 5];
+  xTicks.forEach(tv => {
+    const tx = sx(tv);
+    if (tx >= padL && tx <= W - padR) {
+      ctx.beginPath(); ctx.moveTo(tx, H - padB); ctx.lineTo(tx, H - padB + 4); ctx.strokeStyle = '#94a3b8'; ctx.stroke();
+      ctx.fillText(String(tv), tx, H - padB + 15);
+    }
   });
+  ctx.textAlign = 'right';
+  const yStep = mode === 'volcano' ? (yMax > 35 ? 15 : 5) : 4;
+  for (let tv = Math.ceil(yMin / yStep) * yStep; tv <= yMax; tv += yStep) {
+    const ty = sy(tv);
+    if (ty >= padT && ty <= H - padB) {
+      ctx.beginPath(); ctx.moveTo(padL - 4, ty); ctx.lineTo(padL, ty); ctx.strokeStyle = '#94a3b8'; ctx.stroke();
+      ctx.fillText(String(tv), padL - 7, ty + 3.5);
+    }
+  }
 
   // Axis labels
-  ctx.fillStyle = '#475569';
-  ctx.font = '600 11.5px sans-serif';
+  ctx.fillStyle = '#334155';
+  ctx.font = '600 11.5px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(mode === 'volcano' ? 'log₂ Fold-Change' : 'log₁₀ Mean Expression (baseMean)', (padL + W - padR) / 2, H - 10);
+  ctx.fillText(mode === 'volcano' ? 'log₂ Fold-Change' : 'log₁₀ Mean Expression (baseMean)', (padL + W - padR) / 2, H - 8);
   ctx.save();
-  ctx.translate(15, (padT + H - padB) / 2);
+  ctx.translate(18, (padT + H - padB) / 2);
   ctx.rotate(-Math.PI / 2);
-  ctx.fillText(mode === 'volcano' ? '−log₁₀ (BH padj) [capped at 60]' : 'log₂ Fold-Change', 0, 0);
+  ctx.fillText(mode === 'volcano' ? '−log₁₀ (BH padj, capped at 60)' : 'log₂ Fold-Change', 0, 0);
   ctx.restore();
 
   document.getElementById('de-quadrant-summary').innerHTML = `
@@ -4746,7 +5044,7 @@ function renderDeTableOnly() {
   document.getElementById('de-tbody').innerHTML = filt.slice(0, 220).map(p => `<tr class="clickable" onclick="jumpToGene('${escAttr(p.g.Gene)}')">
     <td class="mono">${esc(p.g.Gene)}</td>
     <td><strong>${esc(p.g.Symbol)}</strong></td>
-    <td>${esc((p.g.Product || '').slice(0, 48))}</td>
+    <td>${esc(smartTrunc(p.g.Product || '', 50))}</td>
     <td class="mono" data-sort="${p.lfc}" style="color:${p.lfc >= 0 ? 'var(--crimson)' : 'var(--accent)'};font-weight:600;">${(p.lfc >= 0 ? '+' : '') + p.lfc.toFixed(2)}</td>
     <td class="mono" data-sort="${p.nlp}">${p.nlp.toFixed(2)}</td>
     <td class="mono" data-sort="${p.g.Target_Priority ?? -1}">${num(p.g.Target_Priority, 1)}</td>
@@ -4757,8 +5055,10 @@ function findNearestDePt(e) {
   const c = document.getElementById('de-canvas');
   if (!c || !deCanvasPts.length) return null;
   const r = c.getBoundingClientRect();
-  const mx = ((e.clientX - r.left) / r.width) * c.width;
-  const my = ((e.clientY - r.top) / r.height) * c.height;
+  const lw = parseFloat(c.dataset.logicalW || '700');
+  const lh = parseFloat(c.dataset.logicalH || '460');
+  const mx = ((e.clientX - r.left) / r.width) * lw;
+  const my = ((e.clientY - r.top) / r.height) * lh;
   let best = null, bestD2 = 64;
   for (let i = 0; i < deCanvasPts.length; i++) {
     const p = deCanvasPts[i];
@@ -4984,8 +5284,8 @@ function onNetworkLayerChange() {
   const curFocal = currentGene && deg.has(currentGene.Gene) ? currentGene.Gene : (hubs[0] ? hubs[0][0] : '');
   sel.innerHTML = hubs.map(([gid, cnt]) => {
     const g = GENE_MAP.get(String(gid).toUpperCase());
-    const lbl = g ? `${g.Symbol || g.Gene} (${g.Gene})` : gid;
-    return `<option value="${escAttr(gid)}">${esc(lbl)} · ${cnt} links</option>`;
+    const lbl = g ? (g.Symbol ? `${g.Symbol} (${g.Gene})` : g.Gene) : gid;
+    return `<option value="${escAttr(gid)}">${esc(lbl)} · ${cnt}</option>`;
   }).join('');
   if (curFocal && Array.from(sel.options).some(o => o.value === curFocal)) sel.value = curFocal;
   renderNetworkGraph();
@@ -5026,14 +5326,13 @@ function renderNetworkGraph() {
     degMap.set(e.b, (degMap.get(e.b) || 0) + 1);
   });
 
-  const c = document.getElementById('net-canvas');
-  const W = c ? c.width : 700, H = c ? c.height : 480;
+  const W = 700, H = 480;
   const ids = Array.from(nodeSet);
   netNodes = ids.map((id, i) => {
     const g = GENE_MAP.get(String(id).toUpperCase()) || { Gene: id, Symbol: id };
     const isCenter = id === focal;
     const ang = (2 * Math.PI * i) / Math.max(1, ids.length);
-    const rad = isCenter ? 0 : (115 + (i % 3) * 48);
+    const rad = isCenter ? 0 : (105 + (i % 4) * 34);
     return {
       id, g, isCenter,
       deg: degMap.get(id) || 1,
@@ -5080,17 +5379,20 @@ function renderNetworkGraph() {
   </tr>`).join('');
 }
 
-function stabilizeForceLayout(W, H, iters = 130) {
+function stabilizeForceLayout(W, H, iters = 150) {
   const N = netNodes.length;
   if (N <= 1) return;
-  const k = Math.sqrt((W * H) / (N * 1.4));
+  const k = Math.sqrt((W * H) / (N * 1.65));
+  const cx = W / 2, cy = H / 2;
+  const maxRx = W * 0.43, maxRy = H * 0.41;
+
   for (let it = 0; it < iters; it++) {
-    const temp = (1 - it / iters) * 14 + 0.5;
+    const temp = (1 - it / iters) * 13 + 0.4;
     for (let i = 0; i < N; i++) { netNodes[i].vx = 0; netNodes[i].vy = 0; }
     for (let i = 0; i < N; i++) {
       for (let j = i + 1; j < N; j++) {
-        let dx = netNodes[i].x - netNodes[j].x;
-        let dy = netNodes[i].y - netNodes[j].y;
+        const dx = netNodes[i].x - netNodes[j].x;
+        const dy = netNodes[i].y - netNodes[j].y;
         const d = Math.sqrt(dx * dx + dy * dy) || 0.5;
         const rep = (k * k) / d;
         const fx = (dx / d) * rep, fy = (dy / d) * rep;
@@ -5102,44 +5404,70 @@ function stabilizeForceLayout(W, H, iters = 130) {
       const s = netNodes[netEdges[e].si], t = netNodes[netEdges[e].ti];
       const dx = s.x - t.x, dy = s.y - t.y;
       const d = Math.sqrt(dx * dx + dy * dy) || 0.5;
-      const att = (d * d) / (k * 1.15);
+      const att = (d * d) / (k * 1.1);
       const fx = (dx / d) * att, fy = (dy / d) * att;
       s.vx -= fx; s.vy -= fy;
       t.vx += fx; t.vy += fy;
     }
     for (let i = 0; i < N; i++) {
       const n = netNodes[i];
-      if (n.isCenter) { n.x = W / 2; n.y = H / 2; continue; }
-      // Mild gravity to center
-      n.vx += (W / 2 - n.x) * 0.08;
-      n.vy += (H / 2 - n.y) * 0.08;
+      if (n.isCenter) { n.x = cx; n.y = cy; continue; }
+      n.vx += (cx - n.x) * 0.16;
+      n.vy += (cy - n.y) * 0.18;
       const vLen = Math.sqrt(n.vx * n.vx + n.vy * n.vy) || 1;
       n.x += (n.vx / vLen) * Math.min(vLen, temp);
       n.y += (n.vy / vLen) * Math.min(vLen, temp);
-      n.x = Math.max(38, Math.min(W - 38, n.x));
-      n.y = Math.max(28, Math.min(H - 28, n.y));
+
+      const ex = (n.x - cx) / maxRx, ey = (n.y - cy) / maxRy;
+      const er = Math.sqrt(ex * ex + ey * ey);
+      if (er > 1) {
+        n.x = cx + (n.x - cx) / er;
+        n.y = cy + (n.y - cy) / er;
+      }
+    }
+  }
+
+  const minSep = N > 45 ? 36 : 44;
+  for (let pass = 0; pass < 28; pass++) {
+    for (let i = 0; i < N; i++) {
+      for (let j = i + 1; j < N; j++) {
+        const a = netNodes[i], b = netNodes[j];
+        const dx = a.x - b.x, dy = a.y - b.y;
+        const d = Math.sqrt(dx * dx + dy * dy) || 0.1;
+        if (d < minSep) {
+          const push = (minSep - d) * 0.5;
+          const ux = dx / d, uy = dy / d;
+          if (!a.isCenter) { a.x += ux * push; a.y += uy * push; }
+          if (!b.isCenter) { b.x -= ux * push; b.y -= uy * push; }
+        }
+      }
+    }
+    for (let i = 0; i < N; i++) {
+      const n = netNodes[i];
+      if (n.isCenter) { n.x = cx; n.y = cy; continue; }
+      n.x = Math.max(44, Math.min(W - 44, n.x));
+      n.y = Math.max(32, Math.min(H - 26, n.y));
     }
   }
 }
 
 function relayoutNetwork() {
-  const c = document.getElementById('net-canvas');
-  if (!c) return;
-  netNodes.forEach((n, i) => {
+  const W = 700, H = 480;
+  netNodes.forEach(n => {
     if (!n.isCenter) {
-      n.x = c.width / 2 + (Math.random() - 0.5) * 320;
-      n.y = c.height / 2 + (Math.random() - 0.5) * 260;
+      n.x = W / 2 + (Math.random() - 0.5) * 320;
+      n.y = H / 2 + (Math.random() - 0.5) * 260;
     }
   });
-  stabilizeForceLayout(c.width, c.height, 140);
+  stabilizeForceLayout(W, H, 150);
   drawNetworkCanvas();
 }
 
 function drawNetworkCanvas() {
   const c = document.getElementById('net-canvas');
   if (!c) return;
-  const ctx = c.getContext('2d');
-  const W = c.width, H = c.height;
+  const W = 700, H = 480;
+  const ctx = setupHiDpiCanvas(c, W, H);
   const colMode = document.getElementById('net-node-color').value;
   ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = '#ffffff';
@@ -5195,10 +5523,15 @@ function drawNetworkCanvas() {
     ctx.strokeStyle = '#ffffff';
     ctx.stroke();
 
-    ctx.font = n.isCenter ? 'bold 11.5px sans-serif' : '600 10px sans-serif';
+    ctx.font = n.isCenter ? '700 11.5px -apple-system, BlinkMacSystemFont, "Inter", sans-serif' : '600 10px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+    const lbl = g.Symbol || g.Gene;
+    const tw = ctx.measureText(lbl).width;
+    const ly = n.y - rad - 5;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.84)';
+    ctx.fillRect(n.x - tw / 2 - 2.5, ly - 10, tw + 5, 12.5);
     ctx.fillStyle = '#0f172a';
     ctx.textAlign = 'center';
-    ctx.fillText(g.Symbol || g.Gene, n.x, n.y - rad - 4);
+    ctx.fillText(lbl, n.x, ly);
   });
 }
 
@@ -5206,8 +5539,10 @@ function hitTestNetNode(e) {
   const c = document.getElementById('net-canvas');
   if (!c) return null;
   const r = c.getBoundingClientRect();
-  const mx = ((e.clientX - r.left) / r.width) * c.width;
-  const my = ((e.clientY - r.top) / r.height) * c.height;
+  const lw = parseFloat(c.dataset.logicalW || '700');
+  const lh = parseFloat(c.dataset.logicalH || '480');
+  const mx = ((e.clientX - r.left) / r.width) * lw;
+  const my = ((e.clientY - r.top) / r.height) * lh;
   for (let i = netNodes.length - 1; i >= 0; i--) {
     const n = netNodes[i];
     if ((n.x - mx) ** 2 + (n.y - my) ** 2 <= ((n.rad || 10) + 4) ** 2) return { n, mx, my };
@@ -5223,8 +5558,10 @@ function onNetMouseMove(e) {
   if (!c) return;
   if (netDragNode) {
     const r = c.getBoundingClientRect();
-    netDragNode.x = Math.max(24, Math.min(c.width - 24, ((e.clientX - r.left) / r.width) * c.width));
-    netDragNode.y = Math.max(24, Math.min(c.height - 24, ((e.clientY - r.top) / r.height) * c.height));
+    const lw = parseFloat(c.dataset.logicalW || '700');
+    const lh = parseFloat(c.dataset.logicalH || '480');
+    netDragNode.x = Math.max(28, Math.min(lw - 28, ((e.clientX - r.left) / r.width) * lw));
+    netDragNode.y = Math.max(28, Math.min(lh - 24, ((e.clientY - r.top) / r.height) * lh));
     drawNetworkCanvas();
     return;
   }
@@ -5306,12 +5643,12 @@ function renderIslandsTable() {
     const first = (r.members || '').split(/[;, ]+/)[0] || '';
     return `<tr class="clickable" onclick="${first ? `jumpToGene('${escAttr(first)}')` : ''}">
       <td class="mono"><strong>${esc(r.Island_ID)}</strong></td>
-      <td class="mono">${esc(r.Chr)}</td>
+      <td class="mono">${esc(fmtChr(r.Chr))}</td>
       <td class="mono" data-sort="${r.Start}">${(r.Start||0).toLocaleString()}&ndash;${(r.End||0).toLocaleString()}</td>
       <td class="mono" data-sort="${r.n_genes}">${r.n_genes}</td>
       <td class="mono" data-sort="${r.mean_GC}">${num(r.mean_GC, 1)}%</td>
       <td class="mono" data-sort="${r.n_virulence}">${r.n_virulence}</td>
-      <td>${r.pathogenicity_island ? '<span class="pill pill-bad">Pathogenicity Island</span> ' : '<span class="pill pill-info">Genomic Island</span> '} <span class="mono" style="font-size:0.72rem;">${esc((r.members||'').slice(0, 56))}</span></td>
+      <td>${r.pathogenicity_island ? '<span class="pill pill-bad">Pathogenicity Island</span> ' : '<span class="pill pill-info">Genomic Island</span> '} <span class="mono" style="font-size:0.72rem;">${esc(smartTrunc(r.members||'', 56))}</span></td>
     </tr>`;
   }).join('');
 }
@@ -5400,7 +5737,7 @@ function renderSelectivityView() {
   // 2D Scatter: Bacterial MM-GBSA dG (X) vs Human ATP5F1B dG (Y)
   const pairs = allRows.filter(r => r.Target_Symbol !== 'ATP5F1B_human' && r.MMGBSA_dG_Bind_kcal_mol !== null && r.Human_ATP5F1B_dG_Bind_kcal_mol !== null && (tf === 'ALL' || r.Target_Symbol === tf));
   if (pairs.length) {
-    const W = 620, H = 320, padL = 54, padR = 22, padT = 18, padB = 38;
+    const W = 620, H = 338, padL = 56, padR = 22, padT = 32, padB = 40;
     const allDg = pairs.flatMap(r => [r.MMGBSA_dG_Bind_kcal_mol, r.Human_ATP5F1B_dG_Bind_kcal_mol]);
     const mn = Math.min(...allDg, -75) - 3, mx = Math.max(...allDg, -10) + 3;
     const sx = v => padL + ((v - mn) / (mx - mn)) * (W - padL - padR);
@@ -5419,9 +5756,9 @@ function renderSelectivityView() {
       <rect x="${padL}" y="${padT}" width="${W - padL - padR}" height="${H - padT - padB}" fill="#ffffff" stroke="#e2e8f0" rx="6"/>
       <line x1="${sx(mn)}" y1="${sy(mn)}" x2="${sx(mx)}" y2="${sy(mx)}" stroke="#94a3b8" stroke-dasharray="4,3"/>
       <line x1="${sx(mn)}" y1="${sy(mn + 3)}" x2="${sx(mx - 3)}" y2="${sy(mx)}" stroke="#137333" stroke-dasharray="3,3"/>
-      <text x="${padL + 10}" y="${padT + 16}" font-size="10" font-weight="600" fill="#137333">Upper-Left: Bacterial-Selective (&Delta;&Delta;G &ge; +3 kcal/mol)</text>
-      <text x="${(padL + W - padR) / 2}" y="${H - 8}" text-anchor="middle" font-size="11" font-weight="600" fill="#475569">Bacterial Target Prime MM-GBSA &Delta;G_bind (kcal/mol, more negative = stronger)</text>
-      <text x="15" y="${(padT + H - padB) / 2}" text-anchor="middle" font-size="11" font-weight="600" fill="#475569" transform="rotate(-90 15 ${(padT + H - padB) / 2})">Human ATP5F1B &Delta;G_bind</text>
+      <text x="${padL + 10}" y="${padT + 17}" font-size="10" font-weight="600" fill="#137333">Upper-Left: Bacterial-Selective (&Delta;&Delta;G &ge; +3 kcal/mol)</text>
+      <text x="${(padL + W - padR) / 2}" y="${H - 8}" text-anchor="middle" font-size="10.8" font-weight="600" fill="#475569">Bacterial Prime MM-GBSA &Delta;G_bind (kcal/mol, more negative = stronger)</text>
+      <text x="16" y="${(padT + H - padB) / 2}" text-anchor="middle" font-size="10.8" font-weight="600" fill="#475569" transform="rotate(-90 16 ${(padT + H - padB) / 2})">Human ATP5F1B &Delta;G_bind</text>
       ${dots}
     </svg>`;
     attachSvgHud('mmgbsa-scatter-wrap', 'BPS_MMGBSA_Human_ATP5F1B_Selectivity', 'Bacterial vs Human ATP5F1B MM-GBSA Selectivity');
@@ -5432,14 +5769,14 @@ function renderSelectivityView() {
       : ((r.Selectivity_Window || '').startsWith('Moderate') ? 'pill-warn'
       : ((r.Selectivity_Window || '').startsWith('Off-target') ? 'pill-bad' : 'pill-neutral'));
     return `<tr>
-      <td><button class="btn-subtle" style="height:24px;padding:0 7px;" onclick="openDockedPose3D('${escAttr(r.Target_Symbol)}','${escAttr(r.Compound)}')">3D Pose</button></td>
+      <td><button class="btn-subtle" style="height:23px;padding:0 7px;font-size:0.71rem;" onclick="openDockedPose3D('${escAttr(r.Target_Symbol)}','${escAttr(r.Compound)}')">Pose</button></td>
       <td><strong>${esc(r.Target_Symbol)}</strong></td>
       <td>${esc(r.Compound)}</td>
       <td class="mono" data-sort="${r.Docking_Score_kcal_mol ?? 0}">${num(r.Docking_Score_kcal_mol, 2)}</td>
       <td class="mono" data-sort="${r.MMGBSA_dG_Bind_kcal_mol ?? 0}">${num(r.MMGBSA_dG_Bind_kcal_mol, 2)}</td>
       <td class="mono" data-sort="${r.Human_ATP5F1B_dG_Bind_kcal_mol ?? 0}">${num(r.Human_ATP5F1B_dG_Bind_kcal_mol, 2)}</td>
       <td class="mono" data-sort="${r.ddG_Selectivity_vs_ATP5F1B ?? -999}"><strong>${r.ddG_Selectivity_vs_ATP5F1B !== null && r.ddG_Selectivity_vs_ATP5F1B !== undefined ? (r.ddG_Selectivity_vs_ATP5F1B >= 0 ? '+' : '') + num(r.ddG_Selectivity_vs_ATP5F1B, 2) : '—'}</strong></td>
-      <td><span class="pill ${cls}">${esc(r.Selectivity_Window)}</span></td>
+      <td><span class="pill ${cls}" title="${escAttr(r.Selectivity_Window)}">${esc(shortWindowLbl(r.Selectivity_Window))}</span></td>
     </tr>`;
   }).join('');
 
@@ -5450,7 +5787,7 @@ function renderSelectivityView() {
     <td class="mono"><strong>${num(s.Dscore, 3)}</strong></td>
     <td class="mono">${num(s.SiteScore, 3)}</td>
     <td class="mono">${num(s.Volume_A3, 1)}</td>
-    <td><span class="pill ${(s.Dscore || 0) >= 0.98 ? 'pill-ok' : 'pill-warn'}">${esc(s.Druggability_Class)}</span></td>
+    <td><span class="pill ${(s.Dscore || 0) >= 0.98 ? 'pill-ok' : 'pill-warn'}" title="${escAttr(s.Druggability_Class)}">${(s.Dscore || 0) >= 0.98 ? 'Druggable' : 'Sub-druggable'}</span></td>
     <td><button class="btn-subtle" style="height:23px;padding:0 7px;" onclick="jumpToGene('${escAttr(s.Gene)}')">3D</button></td>
   </tr>`).join('');
 }
@@ -5529,7 +5866,7 @@ function renderInteractiveScorecard() {
     <td><span class="pill ${x.tier==='Top'?'pill-bad':(x.tier==='Strong'?'pill-info':'pill-neutral')}">${esc(x.tier)}</span></td>
     <td class="mono">${num(x.g.host_log2FC, 2)}</td>
     <td>${x.g.essential === 1 ? '<span class="pill pill-ok">Yes</span>' : 'No'}</td>
-    <td style="font-size:0.74rem;">${esc(x.g.Druggable_Family || x.g.Product || '')}</td>
+    <td style="font-size:0.74rem;">${esc(smartTrunc(x.g.Druggable_Family || x.g.Product || '', 38))}</td>
   </tr>`).join('');
 }
 
@@ -5556,7 +5893,7 @@ function renderQsarSaliMmpa() {
   (qsar.tukey_tiers || []).filter(t => t.Target === ep).forEach(t => { tukey[t.Model_Key] = t.Tier; });
 
   if (preds.length) {
-    const W = 560, H = 285, padL = 50, padR = 20, padT = 18, padB = 36;
+    const W = 560, H = 298, padL = 52, padR = 20, padT = 32, padB = 38;
     const vals = preds.flatMap(p => [p.Actual, p.Predicted]);
     const mn = Math.min(...vals) - 0.3, mx = Math.max(...vals) + 0.3;
     const sx = v => padL + ((v - mn) / (mx - mn || 1)) * (W - padL - padR);
@@ -5681,7 +6018,7 @@ function renderPdbCatalogue() {
     <td class="mono" data-sort="${p.resolution_A ?? 99}">${p.resolution_A || '—'}</td>
     <td>${esc(p.method)}</td>
     <td class="mono">${esc(p.bound_ligands || '—')}</td>
-    <td style="font-size:0.75rem;">${esc((p.title || '').slice(0, 72))}</td>
+    <td style="font-size:0.75rem;">${esc(smartTrunc(p.title || '', 72))}</td>
   </tr>`).join('');
 }
 
@@ -5707,7 +6044,7 @@ function renderClinicalMedchem() {
     return `<div class="chem-card${isAct ? ' active' : ''}" onclick="selectClinicalDrug('${escAttr(r.compound)}')">
       <div>
         <div class="chem-svg-box">${svg}</div>
-        <div style="font-weight:700;font-size:0.84rem;margin-bottom:2px;">${esc(r.compound)}</div>
+        <div style="font-weight:700;font-size:0.84rem;margin-bottom:2px;">${esc(String(r.compound || '').replace(/_/g, ' '))}</div>
         <div class="meta-note">${esc(r.category)}</div>
       </div>
       <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:7px;">
@@ -5721,7 +6058,7 @@ function renderClinicalMedchem() {
   selectClinicalDrug(activeDrugName, true);
 
   // TPSA vs CNS MPO scatter
-  const W = 540, H = 225, padL = 48, padR = 20, padT = 16, padB = 34;
+  const W = 540, H = 240, padL = 48, padR = 20, padT = 30, padB = 34;
   const sx = v => padL + (Math.min(310, Math.max(0, v)) / 310) * (W - padL - padR);
   const sy = v => H - padB - (Math.min(6, Math.max(0, v)) / 6) * (H - padT - padB);
   const y4 = sy(4.0);
@@ -5759,16 +6096,23 @@ function selectClinicalDrug(cmpdName, skipGalleryRefresh = false) {
   const linkedGenes = (clin.gene_drugs || []).filter(g => (g.drug || '').toLowerCase() === cmpdName.toLowerCase());
   const svg = CHEM2D[m.compound || cmpdName] || '';
 
+  const renderExpandableText = (label, rawText, maxChars = 220) => {
+    if (!rawText) return '';
+    const txt = String(rawText).trim();
+    if (txt.length <= maxChars) return `<div><strong>${label}:</strong> ${esc(txt)}</div>`;
+    return `<div><strong>${label}:</strong> ${esc(smartTrunc(txt, maxChars))} <details style="display:inline-block;margin-top:2px;"><summary style="cursor:pointer;color:var(--accent);font-weight:600;font-size:0.73rem;">Show full label text</summary><div style="margin-top:4px;padding:6px 9px;background:var(--canvas);border-radius:6px;border:1px solid var(--line-soft);">${esc(txt)}</div></details></div>`;
+  };
+
   document.getElementById('drug-monograph-card').innerHTML = `
     <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
       ${svg ? `<div style="width:150px;height:115px;border:1px solid var(--line-soft);border-radius:10px;padding:4px;background:#fcfcfd;display:flex;align-items:center;justify-content:center;">${svg}</div>` : ''}
       <div style="flex:1;min-width:210px;">
         <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
-          <h2 style="margin:0;font-size:1.12rem;">${esc(m.compound || cmpdName)}</h2>
+          <h2 style="margin:0;font-size:1.12rem;">${esc(String(m.compound || cmpdName).replace(/_/g, ' '))}</h2>
           ${m.chembl_id ? `<span class="pill pill-info mono">${esc(m.chembl_id)}</span>` : ''}
           ${cw && cw.black_box_warning ? '<span class="pill pill-bad">US Boxed Warning</span>' : '<span class="pill pill-ok">No Boxed Warning</span>'}
         </div>
-        <div class="meta-note" style="margin-top:3px;">${esc(m.category || '')}${fda && fda.trade_names ? ' · Brands: '+esc(fda.trade_names.slice(0, 65)) : ''}</div>
+        <div class="meta-note" style="margin-top:3px;">${esc(m.category || '')}${fda && fda.trade_names ? ' · Brands: '+esc(smartTrunc(fda.trade_names, 65)) : ''}</div>
         <div class="mono" style="font-size:0.71rem;color:var(--ink-2);margin-top:6px;word-break:break-all;">SMILES: ${esc(m.canonical_smiles || '—')}</div>
       </div>
     </div>
@@ -5783,9 +6127,9 @@ function selectClinicalDrug(cmpdName, skipGalleryRefresh = false) {
       <strong>Schrödinger QikProp 3D ADMET (OPLS4):</strong> #stars=<code>${qp.qikprop_stars}</code> · QPlogPo/w=<code>${num(qp.QPlogPo_w,2)}</code> · QPlogS=<code>${num(qp.QPlogS,2)}</code> · QPlogBB=<code>${num(qp.QPlogBB_CNS,2)}</code> · QPlogHERG=<code>${num(qp.QPlogHERG,2)}</code> · Oral Abs=<code>${num(qp.Pct_Human_Oral_Absorption,0)}%</code>
     </div>` : ''}
 
-    <div style="font-size:0.77rem;color:var(--ink-2);display:flex;flex-direction:column;gap:5px;">
-      ${fda && fda.mechanism_of_action ? `<div><strong>FDA Mechanism:</strong> ${esc(fda.mechanism_of_action.slice(0, 240))}</div>` : (cw && cw.mechanism_of_action ? `<div><strong>ChEMBL Mechanism:</strong> ${esc(cw.mechanism_of_action)}</div>` : '')}
-      ${fda && fda.fda_indications ? `<div><strong>Indications:</strong> ${esc(fda.fda_indications.slice(0, 220))}</div>` : ''}
+    <div style="font-size:0.77rem;color:var(--ink-2);display:flex;flex-direction:column;gap:6px;line-height:1.5;">
+      ${fda && fda.mechanism_of_action ? renderExpandableText('FDA Mechanism', fda.mechanism_of_action, 225) : (cw && cw.mechanism_of_action ? renderExpandableText('ChEMBL Mechanism', cw.mechanism_of_action, 225) : '')}
+      ${fda && fda.fda_indications ? renderExpandableText('FDA Indications', fda.fda_indications, 215) : ''}
       ${cw && cw.regulatory_warnings ? `<div style="color:var(--crimson);"><strong>Regulatory Safety:</strong> ${esc(cw.regulatory_warnings)}</div>` : ''}
       ${linkedGenes.length ? `<div><strong>K96243 Target-Family Loci (${linkedGenes.length}):</strong> ${linkedGenes.slice(0, 12).map(g => `<a href="#gene=${escAttr(g.Gene)}" onclick="jumpToGene('${escAttr(g.Gene)}');return false;">${esc(g.Symbol || g.Gene)}</a>`).join(', ')}</div>` : ''}
     </div>
@@ -5801,7 +6145,7 @@ function renderTrialsAndLit() {
     <td class="mono" data-sort="${t.enrollment || 0}">${t.enrollment ? t.enrollment.toLocaleString() : '—'}</td>
     <td>${esc(t.countries)}</td>
     <td><strong>${esc(t.matched_atlas_drugs)}</strong></td>
-    <td><strong>${esc(t.brief_title)}</strong><div class="meta-note">${esc((t.primary_outcome || '').slice(0, 95))}</div></td>
+    <td><strong>${esc(t.brief_title)}</strong><div class="meta-note">${esc(smartTrunc(t.primary_outcome || '', 96))}</div></td>
   </tr>`).join('');
 
   const litAll = (D.host && D.host.literature) ? D.host.literature : [];
@@ -5830,7 +6174,7 @@ function renderHostHdtView() {
     <td class="mono" data-sort="${h.mouse_mean_tpm || 0}">${num(h.mouse_mean_tpm, 1)}</td>
     <td class="mono">${esc(h.max_clinical_phase)}</td>
     <td><strong>${esc(h.known_hdt_drugs)}</strong></td>
-    <td style="font-size:0.75rem;">${esc(h.functional_role)}${h.safety_notes ? ' · <span class="meta-note">'+esc(h.safety_notes.slice(0, 75))+'</span>' : ''}</td>
+    <td style="font-size:0.75rem;">${esc(h.functional_role)}${h.safety_notes ? ' · <span class="meta-note">'+esc(smartTrunc(h.safety_notes, 80))+'</span>' : ''}</td>
   </tr>`).join('');
 
   const mTop = (host.mouse_top || []).slice(0, 18);
@@ -6248,7 +6592,7 @@ function initPortal() {
 
   initTermPopovers();
   renderQuickGenePicker();
-  selectGene(currentGene ? currentGene.Gene : 'BPS_RS26365', 'Ceftazidime');
+  selectGene(currentGene ? currentGene.Gene : 'BPS_RS26365', 'CB-5083');
   handleHashRoute();
 
   document.addEventListener('click', e => {
