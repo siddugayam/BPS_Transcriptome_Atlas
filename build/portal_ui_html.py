@@ -16,17 +16,17 @@ PORTAL_BODY_HTML = r"""
 
     <nav class="nav-tabs" aria-label="Atlas sections">
       <button class="nav-tab active" id="btn-tab-explorer" onclick="switchTab('tab-explorer', this)">Explorer &amp; 3D</button>
-      <button class="nav-tab" id="btn-tab-atlases" onclick="switchTab('tab-atlases', this)">Sample &amp; Gene UMAP</button>
-      <button class="nav-tab" id="btn-tab-de" onclick="switchTab('tab-de', this)">DE &amp; Enrichment</button>
+      <button class="nav-tab" id="btn-tab-atlases" onclick="switchTab('tab-atlases', this)">UMAP Atlases</button>
+      <button class="nav-tab" id="btn-tab-de" onclick="switchTab('tab-de', this)">DE &amp; Pathways</button>
       <button class="nav-tab" id="btn-tab-networks" onclick="switchTab('tab-networks', this)">Networks &amp; AMR</button>
       <button class="nav-tab" id="btn-tab-selectivity" onclick="switchTab('tab-selectivity', this)">Selectivity &amp; QSAR</button>
-      <button class="nav-tab" id="btn-tab-clinical" onclick="switchTab('tab-clinical', this)">Clinical, Host &amp; ORA</button>
-      <button class="nav-tab" id="btn-tab-docs" onclick="switchTab('tab-docs', this)">Formulas, SQL &amp; API</button>
+      <button class="nav-tab" id="btn-tab-clinical" onclick="switchTab('tab-clinical', this)">Clinical &amp; ORA</button>
+      <button class="nav-tab" id="btn-tab-docs" onclick="switchTab('tab-docs', this)">Math, SQL &amp; API</button>
     </nav>
 
     <div class="top-links">
       <a href="manual.html" target="_blank" rel="noopener" title="Open ArchWiki-style KaTeX Technical Manual">Manual</a>
-      <a href="https://drive.google.com/drive/folders/1Ydozb6S0UQMJqrKxLtBcCmOgWrFVK-Gn" target="_blank" rel="noopener" title="Download 190 MB SQLite DB &amp; Parquet Mirrors">SQLite/Drive</a>
+      <a href="https://drive.google.com/drive/folders/1Ydozb6S0UQMJqrKxLtBcCmOgWrFVK-Gn" target="_blank" rel="noopener" title="Download 190 MB SQLite DB &amp; Parquet Mirrors">Data</a>
       <a href="https://github.com/siddugayam/BPS_Transcriptome_Atlas" target="_blank" rel="noopener">GitHub</a>
     </div>
   </div>
@@ -55,21 +55,20 @@ PORTAL_BODY_HTML = r"""
           <circle cx="11" cy="11" r="7"></circle>
           <line x1="20" y1="20" x2="16.35" y2="16.35"></line>
         </svg>
-        <input type="text" id="global-search" autocomplete="off" aria-label="Omni-search genes, legacy tags, drugs, PDBs, trials, BioProjects, or equations" placeholder="Search 6,425 genes (BPS_RS26365, BPSS1546, sctN, penA), PDB (9JSE, 3W4P), drug (Ceftazidime), BioProject, or equation (F16)..." oninput="updateSearchSuggestions(this.value)" onfocus="updateSearchSuggestions(this.value)" onkeydown="handleSearchKey(event)">
+        <input type="text" id="global-search" autocomplete="off" aria-label="Omni-search genes, legacy tags, drugs, PDBs, trials, BioProjects, or equations" placeholder="Search 6,425 genes (BPS_RS26365, BPSS1394, sctN, penA), PDB (9JSE), drug, or formula (F16)..." oninput="updateSearchSuggestions(this.value)" onfocus="updateSearchSuggestions(this.value)" onkeydown="handleSearchKey(event)">
         <span class="search-kbd">&#8984;K</span>
       </div>
       <div id="suggest-menu" class="suggest-menu" role="listbox"></div>
     </div>
 
     <div class="quick-row">
-      <button class="chip" onclick="jumpToGene('BPS_RS26365','Ceftazidime')">sctN (#1 T3SS · Dscore 1.18)</button>
+      <button class="chip" onclick="jumpToGene('BPS_RS26365','CB-5083')">sctN (#1 T3SS · Dscore 1.18)</button>
       <button class="chip" onclick="jumpToGene('BPS_RS23870','Avibactam')">penA (3W4P / 9JSE · T147A)</button>
       <button class="chip" onclick="jumpToGene('BPS_RS27110','INP0007')">bsaS (Bsa T3SS-3 ATPase)</button>
       <button class="chip" onclick="jumpToGene('BPS_RS19195','CB-5083')">tssH (T6SS-1 ClpV)</button>
-      <button class="chip" onclick="jumpToGene('BPS_RS27105')">bsaT (Foldseek Dark-Matter)</button>
-      <button class="chip" onclick="switchTab('tab-atlases')">212-Run &amp; 12-Cluster UMAPs</button>
-      <button class="chip" onclick="switchTab('tab-de')">6-Contrast Volcano &amp; GSEA</button>
-      <button class="chip" onclick="switchTab('tab-selectivity'); switchSub('sel-sub','sel-mmgbsa',document.getElementById('seg-sel-mmgbsa'))">MM-GBSA vs Human ATP5F1B</button>
+      <button class="chip" onclick="jumpToGene('BPS_RS27565')">sctV (#1 Priority 75.7)</button>
+      <button class="chip" onclick="switchTab('tab-atlases')">212-Run &amp; Gene UMAPs</button>
+      <button class="chip" onclick="switchTab('tab-selectivity'); switchSub('sel-sub','sel-mmgbsa',document.getElementById('seg-sel-mmgbsa'))">MM-GBSA vs ATP5F1B</button>
       <button class="chip" onclick="switchTab('tab-clinical'); switchSub('clin-sub','clin-batch',document.getElementById('seg-clin-batch'))">Batch Triage &amp; Exact ORA</button>
     </div>
 
@@ -77,10 +76,11 @@ PORTAL_BODY_HTML = r"""
       <span data-term="kpi_samples"><strong id="kpi-n-samples">212</strong> RNA-seq runs (18 studies)</span>
       <span data-term="kpi_genes"><strong id="kpi-n-genes">6,425</strong> K96243 loci</span>
       <span data-term="kpi_essential"><strong id="kpi-n-ess">501</strong> TraDIS essential (PMC3950516)</span>
-      <span data-term="kpi_mmgbsa"><strong id="kpi-n-mmgbsa">115</strong> MM-GBSA selectivity poses</span>
-      <span data-term="kpi_qsar"><strong id="kpi-n-qsar">183</strong> ChEMBL QSAR cmpds (847 bioact.)</span>
-      <span data-term="kpi_pdb"><strong id="kpi-n-pdb">333</strong> RCSB PDB structures</span>
-      <span data-term="kpi_clinical"><strong id="kpi-n-trials">13</strong> clinical trials &middot; <strong>32</strong> HDT targets</span>
+      <span data-term="kpi_mmgbsa"><strong id="kpi-n-mmgbsa">115</strong> MM-GBSA poses</span>
+      <span data-term="kpi_qsar"><strong id="kpi-n-qsar">183</strong> ChEMBL QSAR cmpds</span>
+      <span data-term="kpi_pdb"><strong id="kpi-n-pdb">333</strong> RCSB PDBs</span>
+      <span data-term="kpi_clinical"><strong id="kpi-n-trials">13</strong> clinical trials</span>
+      <span><strong>32</strong> HDT targets</span>
     </div>
 
     <div class="stat-ribbon" style="margin-top:5px;font-size:0.72rem;gap:14px;">
@@ -110,13 +110,13 @@ PORTAL_BODY_HTML = r"""
             </div>
             <select id="exp-quick-tier" onchange="renderQuickGenePicker()" aria-label="Filter gene quick-list">
               <option value="TOP">Top &amp; Flagship Targets</option>
-              <option value="DOCKED">3D Docked &amp; Co-Crystal (12)</option>
+              <option value="DOCKED">Offline 3D Bundled Targets</option>
               <option value="ESSENTIAL">TraDIS Essential (501)</option>
               <option value="AMR">CARD AMR &amp; Dual-Role (108)</option>
               <option value="PDB">Experimental PDB Loci (122)</option>
               <option value="DARK">Predicted Dark-Matter (1,456)</option>
             </select>
-            <select id="exp-gene-select" onchange="selectGene(this.value)" style="max-width:290px;font-weight:600;" aria-label="Select locus"></select>
+            <select id="exp-gene-select" onchange="selectGene(this.value)" style="max-width:232px;font-weight:600;text-overflow:ellipsis;" aria-label="Select locus"></select>
             <span id="gd-badges" style="display:inline-flex;gap:5px;flex-wrap:wrap;"></span>
           </div>
           <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
@@ -134,27 +134,31 @@ PORTAL_BODY_HTML = r"""
         <div class="workbench" id="explorer-workbench">
           <div class="vp-shell">
             <div class="vp-bar">
-              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-                <select id="mol3d-struct-sel" onchange="onChange3DStructure()" aria-label="3D structure source"></select>
-                <select id="mol3d-pose-sel" onchange="refresh3DScene()" aria-label="Docked ligand pose"></select>
-                <select id="mol3d-color" onchange="refresh3DScene()" aria-label="Receptor coloring">
-                  <option value="plddt">Color: pLDDT / B-factor</option>
-                  <option value="domain">Color: InterPro Domains</option>
-                  <option value="pocket">Color: Binding Pocket</option>
-                  <option value="spectrum">Color: N&rarr;C Rainbow</option>
-                </select>
+              <div class="vp-row">
+                <div class="vp-selects">
+                  <select id="mol3d-struct-sel" onchange="onChange3DStructure()" aria-label="3D structure source"></select>
+                  <select id="mol3d-pose-sel" onchange="refresh3DScene()" aria-label="Docked ligand pose"></select>
+                  <select id="mol3d-color" onchange="refresh3DScene()" aria-label="Receptor coloring">
+                    <option value="plddt">Color: pLDDT / B-factor</option>
+                    <option value="domain">Color: InterPro Domains</option>
+                    <option value="pocket">Color: Binding Pocket</option>
+                    <option value="spectrum">Color: N&rarr;C Rainbow</option>
+                  </select>
+                </div>
+                <button class="vp-btn" id="btn-3d-expand" onclick="toggleTheatre3D()" title="Toggle theatre full-width 3D stage">Expand &#10530;</button>
               </div>
-              <div style="display:flex;gap:5px;flex-wrap:wrap;">
-                <button class="vp-btn" onclick="zoomToPocket3D()">Pocket Focus</button>
-                <button class="vp-btn" onclick="resetFull3D()">Full</button>
-                <button class="vp-btn active-vp" id="btn-3d-contacts" onclick="toggleContacts3D()">Contacts &amp; H-Bonds</button>
-                <button class="vp-btn" id="btn-3d-surf" onclick="toggleSurface3D()">Surface</button>
-                <button class="vp-btn" id="btn-3d-2dmap" onclick="toggleContactMap2D()">2D C&alpha; Map</button>
-                <button class="vp-btn" id="btn-3d-human" onclick="loadHumanCounterScreen3D()" title="Inspect Human Mitochondrial ATP5F1B (P06576) Counter-Screen Pose">vs Human ATP5F1B</button>
-                <button class="vp-btn" id="btn-3d-spin" onclick="toggleSpin3D()">Spin</button>
-                <button class="vp-btn" onclick="download3DPNG()">PNG</button>
-                <button class="vp-btn" onclick="downloadActivePoseSDF()">PDB/SDF</button>
-                <button class="vp-btn" id="btn-3d-expand" onclick="toggleTheatre3D()">Expand</button>
+              <div class="vp-row">
+                <div class="vp-actions">
+                  <button class="vp-btn" onclick="zoomToPocket3D()">Pocket Focus</button>
+                  <button class="vp-btn" onclick="resetFull3D()">Full Receptor</button>
+                  <button class="vp-btn active-vp" id="btn-3d-contacts" onclick="toggleContacts3D()">Contacts &amp; H-Bonds</button>
+                  <button class="vp-btn" id="btn-3d-surf" onclick="toggleSurface3D()">Surface</button>
+                  <button class="vp-btn" id="btn-3d-2dmap" onclick="toggleContactMap2D()">2D C&alpha; Map</button>
+                  <button class="vp-btn" id="btn-3d-human" onclick="loadHumanCounterScreen3D()" title="Inspect Human Mitochondrial ATP5F1B (P06576) Counter-Screen Pose">vs Human ATP5F1B</button>
+                  <button class="vp-btn" id="btn-3d-spin" onclick="toggleSpin3D()">Spin</button>
+                  <button class="vp-btn" onclick="download3DPNG()">PNG</button>
+                  <button class="vp-btn" onclick="downloadActivePoseSDF()">PDB/SDF</button>
+                </div>
               </div>
             </div>
             <div class="mol3d-stage">
@@ -774,14 +778,14 @@ PORTAL_BODY_HTML = r"""
             </div>
             <div class="dyn-ctrl-strip">
               <label>Layer:
-                <select id="net-layer-sel" onchange="onNetworkLayerChange()">
-                  <option value="string">STRING Physical/Functional PPI (2,052 edges)</option>
-                  <option value="coexpr">Spearman Co-Expression (|&rho;| &ge; 0.85)</option>
-                  <option value="reg">TF Regulatory Network (Regulator &rarr; Target)</option>
+                <select id="net-layer-sel" onchange="onNetworkLayerChange()" style="max-width:205px;">
+                  <option value="string">STRING PPI (2,052 edges)</option>
+                  <option value="coexpr">Spearman Co-Expr (|&rho;| &ge; 0.85)</option>
+                  <option value="reg">TF Regulatory (TF &rarr; Target)</option>
                 </select>
               </label>
-              <label>Focal Hub / Gene:
-                <select id="net-focal-sel" onchange="renderNetworkGraph()" style="max-width:210px;"></select>
+              <label>Focal Hub:
+                <select id="net-focal-sel" onchange="renderNetworkGraph()" style="max-width:175px;"></select>
               </label>
               <label>Max Nodes:
                 <select id="net-max-nodes" onchange="renderNetworkGraph()">
@@ -1003,8 +1007,8 @@ PORTAL_BODY_HTML = r"""
                     <th class="sortable" onclick="sortTableBy('mmgbsa-table',1,'str')">Target</th>
                     <th class="sortable" onclick="sortTableBy('mmgbsa-table',2,'str')">Compound</th>
                     <th class="sortable" onclick="sortTableBy('mmgbsa-table',3,'num')">Glide SP</th>
-                    <th class="sortable" onclick="sortTableBy('mmgbsa-table',4,'num')">Bacterial &Delta;G</th>
-                    <th class="sortable" onclick="sortTableBy('mmgbsa-table',5,'num')">Human ATP5F1B &Delta;G</th>
+                    <th class="sortable" onclick="sortTableBy('mmgbsa-table',4,'num')">Bact. &Delta;G</th>
+                    <th class="sortable" onclick="sortTableBy('mmgbsa-table',5,'num')" title="Human Mitochondrial ATP5F1B Prime MM-GBSA ΔG_bind (kcal/mol)">Human &Delta;G</th>
                     <th class="sortable" data-term="ddg_sel" onclick="sortTableBy('mmgbsa-table',6,'num')">&Delta;&Delta;G Sel.</th>
                     <th>Window</th>
                   </tr>

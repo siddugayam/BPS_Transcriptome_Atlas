@@ -61,7 +61,7 @@ PORTAL_CSS = r"""
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
-  .wrap { max-width: 1540px; margin: 0 auto; padding: 0 26px; }
+  .wrap { max-width: 1500px; margin: 0 auto; padding: 0 24px; }
   @media (max-width: 640px) {
     .wrap { padding: 0 14px; }
     input, select, textarea { font-size: 16px !important; }
@@ -72,7 +72,7 @@ PORTAL_CSS = r"""
     position: sticky;
     top: 0;
     z-index: var(--z-topbar);
-    background: rgba(255, 255, 255, 0.92);
+    background: rgba(255, 255, 255, 0.94);
     backdrop-filter: saturate(180%) blur(16px);
     -webkit-backdrop-filter: saturate(180%) blur(16px);
     border-bottom: 1px solid var(--line-soft);
@@ -83,20 +83,21 @@ PORTAL_CSS = r"""
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    padding: 4px 0;
+    gap: 14px;
+    padding: 5px 0;
   }
   .brand {
     display: inline-flex;
     align-items: center;
-    gap: 9px;
-    font-size: 1rem;
+    gap: 8px;
+    font-size: 0.97rem;
     font-weight: 650;
     letter-spacing: -0.02em;
     color: var(--ink);
     cursor: pointer;
     white-space: nowrap;
     text-decoration: none;
+    flex-shrink: 0;
   }
   .brand-dot {
     width: 9px;
@@ -109,7 +110,7 @@ PORTAL_CSS = r"""
   }
   .ver-pill {
     font-family: var(--mono);
-    font-size: 0.69rem;
+    font-size: 0.68rem;
     font-weight: 600;
     color: var(--accent);
     background: var(--accent-soft);
@@ -120,7 +121,10 @@ PORTAL_CSS = r"""
   .nav-tabs {
     display: flex;
     align-items: center;
-    gap: 3px;
+    justify-content: center;
+    flex: 1;
+    min-width: 0;
+    gap: 4px;
     overflow-x: auto;
     scrollbar-width: none;
   }
@@ -128,14 +132,15 @@ PORTAL_CSS = r"""
   .nav-tab {
     border: none;
     background: transparent;
-    padding: 7px 12px;
+    padding: 6.5px 11px;
     border-radius: 999px;
     font-family: var(--sans);
-    font-size: 0.82rem;
+    font-size: 0.80rem;
     font-weight: 500;
     color: var(--ink-2);
     cursor: pointer;
     white-space: nowrap;
+    flex-shrink: 0;
     transition: background 0.16s ease, color 0.16s ease, transform 0.12s ease;
   }
   .nav-tab:hover { background: var(--subtle); color: var(--ink); }
@@ -148,12 +153,17 @@ PORTAL_CSS = r"""
   .top-links {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 11px;
     font-size: 0.78rem;
     white-space: nowrap;
+    flex-shrink: 0;
   }
   .top-links a { color: var(--ink-2); text-decoration: none; font-weight: 500; }
-  .top-links a:hover { color: var(--accent); }
+  .top-links a:hover { color: var(--accent); text-decoration: none; }
+  @media (max-width: 1200px) {
+    .topbar-inner { flex-wrap: wrap; gap: 6px 12px; padding: 8px 0; }
+    .nav-tabs { order: 3; flex: 0 0 100%; justify-content: flex-start; padding-top: 2px; }
+  }
 
   /* Dedicated Sub-Header Public Datasets Ribbon */
   .public-bar {
@@ -219,7 +229,7 @@ PORTAL_CSS = r"""
   .hero-kicker em { font-style: italic; color: var(--ink); font-weight: 600; }
   .search-shell {
     position: relative;
-    max-width: 760px;
+    max-width: 780px;
     margin: 0 auto;
   }
   .search-box {
@@ -305,14 +315,15 @@ PORTAL_CSS = r"""
     justify-content: center;
     align-items: center;
     flex-wrap: wrap;
-    gap: 7px;
-    margin-top: 11px;
+    gap: 6px;
+    max-width: 1120px;
+    margin: 11px auto 0;
   }
   .chip {
     border: 1px solid var(--line-soft);
     background: var(--canvas);
     color: var(--ink-2);
-    font-size: 0.76rem;
+    font-size: 0.75rem;
     padding: 4px 11px;
     border-radius: 999px;
     cursor: pointer;
@@ -328,11 +339,17 @@ PORTAL_CSS = r"""
     margin-top: 11px;
     display: flex;
     justify-content: center;
+    align-items: center;
     flex-wrap: wrap;
-    gap: 8px 18px;
-    font-size: 0.77rem;
+    gap: 6px 12px;
+    font-size: 0.76rem;
     color: var(--ink-3);
     font-variant-numeric: tabular-nums;
+  }
+  .stat-ribbon > span + span::before {
+    content: "·";
+    margin-right: 12px;
+    color: #cbd5e1;
   }
   .stat-ribbon strong { color: var(--ink-2); font-weight: 600; }
 
@@ -404,9 +421,11 @@ PORTAL_CSS = r"""
     background: var(--surface);
     border: 1px solid var(--line-soft);
     border-radius: 14px;
-    padding: 20px 22px;
+    padding: 18px 20px;
     box-shadow: 0 1px 3px rgba(0, 40, 64, 0.03);
     margin-bottom: 16px;
+    min-width: 0;
+    max-width: 100%;
   }
   .card-head {
     display: flex;
@@ -414,30 +433,33 @@ PORTAL_CSS = r"""
     align-items: center;
     flex-wrap: wrap;
     gap: 10px;
-    margin-bottom: 13px;
+    margin-bottom: 12px;
   }
   .card-head h2 {
     margin: 0;
-    font-size: 1.02rem;
+    font-size: 1rem;
     font-weight: 650;
     letter-spacing: -0.015em;
-    line-height: 1.25;
+    line-height: 1.28;
   }
-  .meta-note { font-size: 0.77rem; color: var(--ink-3); line-height: 1.45; }
+  .meta-note { font-size: 0.76rem; color: var(--ink-3); line-height: 1.45; }
   .grid-2 {
     display: grid;
-    grid-template-columns: 1.15fr 1fr;
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
     gap: 16px;
     align-items: start;
   }
   .grid-equal {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 16px;
     align-items: start;
   }
-  @media (max-width: 1040px) {
-    .grid-2, .grid-equal { grid-template-columns: 1fr; }
+  .grid-2 > *, .grid-equal > *, .workbench > * {
+    min-width: 0;
+  }
+  @media (max-width: 1080px) {
+    .grid-2, .grid-equal { grid-template-columns: minmax(0, 1fr); }
   }
 
   /* Controls & Buttons */
@@ -552,12 +574,12 @@ PORTAL_CSS = r"""
 
   .workbench {
     display: grid;
-    grid-template-columns: 1.45fr 1fr;
-    gap: 20px;
+    grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+    gap: 18px;
     align-items: stretch;
   }
-  .workbench.theatre { grid-template-columns: 1fr; }
-  @media (max-width: 1100px) { .workbench { grid-template-columns: 1fr; } }
+  .workbench.theatre { grid-template-columns: minmax(0, 1fr); }
+  @media (max-width: 1100px) { .workbench { grid-template-columns: minmax(0, 1fr); } }
 
   .vp-shell {
     border-radius: 13px;
@@ -567,42 +589,68 @@ PORTAL_CSS = r"""
     box-shadow: 0 4px 18px rgba(10, 18, 28, 0.12);
     display: flex;
     flex-direction: column;
+    min-width: 0;
   }
   .vp-bar {
-    background: #1a1d21;
-    padding: 8px 11px;
+    background: #181b20;
+    border-bottom: 1px solid #262a30;
+    padding: 8px 10px;
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
     gap: 6px;
-    justify-content: space-between;
+  }
+  .vp-row {
+    display: flex;
     align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  .vp-selects {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+  .vp-actions {
+    display: flex;
+    align-items: center;
+    gap: 4.5px;
+    flex-wrap: wrap;
   }
   .vp-bar select {
-    height: 29px;
-    background: #272b31;
+    height: 28px;
+    background: #252930;
     color: #f1f3f4;
     border: 1px solid #3c4043;
-    font-size: 0.74rem;
+    font-size: 0.73rem;
     border-radius: 6px;
     padding: 0 8px;
+    max-width: 245px;
+    text-overflow: ellipsis;
   }
   .vp-btn {
-    height: 29px;
-    background: #272b31;
+    height: 27px;
+    background: #252930;
     color: #e8eaed;
     border: 1px solid #3c4043;
     border-radius: 6px;
-    padding: 0 9px;
-    font-size: 0.74rem;
+    padding: 0 8.5px;
+    font-size: 0.72rem;
+    font-weight: 500;
+    white-space: nowrap;
     cursor: pointer;
-    transition: background 0.12s ease;
+    transition: background 0.12s ease, border-color 0.12s ease;
   }
   .vp-btn:hover { background: #353a42; }
   .vp-btn.active-vp { background: var(--accent); border-color: var(--accent); color: #ffffff; }
   .mol3d-stage {
     position: relative;
     width: 100%;
-    height: 550px;
+    height: 570px;
     background: #111315;
     transition: height 0.18s ease;
   }
@@ -717,6 +765,8 @@ PORTAL_CSS = r"""
     line-height: 1.45;
   }
   .table-wrap {
+    width: 100%;
+    max-width: 100%;
     overflow-x: auto;
     max-height: 480px;
     overflow-y: auto;
@@ -727,14 +777,18 @@ PORTAL_CSS = r"""
   table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.79rem;
+    font-size: 0.77rem;
     font-variant-numeric: tabular-nums;
   }
   th, td {
-    padding: 8px 11px;
+    padding: 7px 9px;
     border-bottom: 1px solid var(--line-soft);
     text-align: left;
     vertical-align: middle;
+  }
+  #mmgbsa-table th, #mmgbsa-table td {
+    padding: 6px 6.5px;
+    font-size: 0.74rem;
   }
   th {
     background: #fafafa;
@@ -972,10 +1026,11 @@ PORTAL_CSS = r"""
   /* KaTeX Equations Gallery */
   .eq-grid {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 15px;
   }
-  @media (max-width: 1024px) { .eq-grid { grid-template-columns: 1fr; } }
+  .eq-grid > * { min-width: 0; }
+  @media (max-width: 1024px) { .eq-grid { grid-template-columns: minmax(0, 1fr); } }
   .eq-card {
     background: #ffffff;
     border: 1px solid var(--line-soft);
@@ -985,17 +1040,16 @@ PORTAL_CSS = r"""
     flex-direction: column;
     justify-content: space-between;
     gap: 10px;
+    min-width: 0;
   }
   .eq-math-box {
     background: var(--canvas);
     border-radius: 9px;
     padding: 12px 10px;
     overflow-x: auto;
+    max-width: 100%;
     text-align: center;
     min-height: 56px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
   }
   .eq-vars {
     padding: 8px 10px;

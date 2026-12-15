@@ -43,8 +43,8 @@ function onNetworkLayerChange() {
   const curFocal = currentGene && deg.has(currentGene.Gene) ? currentGene.Gene : (hubs[0] ? hubs[0][0] : '');
   sel.innerHTML = hubs.map(([gid, cnt]) => {
     const g = GENE_MAP.get(String(gid).toUpperCase());
-    const lbl = g ? `${g.Symbol || g.Gene} (${g.Gene})` : gid;
-    return `<option value="${escAttr(gid)}">${esc(lbl)} · ${cnt} links</option>`;
+    const lbl = g ? (g.Symbol ? `${g.Symbol} (${g.Gene})` : g.Gene) : gid;
+    return `<option value="${escAttr(gid)}">${esc(lbl)} · ${cnt}</option>`;
   }).join('');
   if (curFocal && Array.from(sel.options).some(o => o.value === curFocal)) sel.value = curFocal;
   renderNetworkGraph();
@@ -85,14 +85,13 @@ function renderNetworkGraph() {
     degMap.set(e.b, (degMap.get(e.b) || 0) + 1);
   });
 
-  const c = document.getElementById('net-canvas');
-  const W = c ? c.width : 700, H = c ? c.height : 480;
+  const W = 700, H = 480;
   const ids = Array.from(nodeSet);
   netNodes = ids.map((id, i) => {
     const g = GENE_MAP.get(String(id).toUpperCase()) || { Gene: id, Symbol: id };
     const isCenter = id === focal;
     const ang = (2 * Math.PI * i) / Math.max(1, ids.length);
-    const rad = isCenter ? 0 : (115 + (i % 3) * 48);
+    const rad = isCenter ? 0 : (105 + (i % 4) * 34);
     return {
       id, g, isCenter,
       deg: degMap.get(id) || 1,
@@ -139,17 +138,20 @@ function renderNetworkGraph() {
   </tr>`).join('');
 }
 
-function stabilizeForceLayout(W, H, iters = 130) {
+function stabilizeForceLayout(W, H, iters = 150) {
   const N = netNodes.length;
   if (N <= 1) return;
-  const k = Math.sqrt((W * H) / (N * 1.4));
+  const k = Math.sqrt((W * H) / (N * 1.65));
+  const cx = W / 2, cy = H / 2;
+  const maxRx = W * 0.43, maxRy = H * 0.41;
+
   for (let it = 0; it < iters; it++) {
-    const temp = (1 - it / iters) * 14 + 0.5;
+    const temp = (1 - it / iters) * 13 + 0.4;
     for (let i = 0; i < N; i++) { netNodes[i].vx = 0; netNodes[i].vy = 0; }
     for (let i = 0; i < N; i++) {
       for (let j = i + 1; j < N; j++) {
-        let dx = netNodes[i].x - netNodes[j].x;
-        let dy = netNodes[i].y - netNodes[j].y;
+        const dx = netNodes[i].x - netNodes[j].x;
+        const dy = netNodes[i].y - netNodes[j].y;
         const d = Math.sqrt(dx * dx + dy * dy) || 0.5;
         const rep = (k * k) / d;
         const fx = (dx / d) * rep, fy = (dy / d) * rep;
@@ -161,44 +163,70 @@ function stabilizeForceLayout(W, H, iters = 130) {
       const s = netNodes[netEdges[e].si], t = netNodes[netEdges[e].ti];
       const dx = s.x - t.x, dy = s.y - t.y;
       const d = Math.sqrt(dx * dx + dy * dy) || 0.5;
-      const att = (d * d) / (k * 1.15);
+      const att = (d * d) / (k * 1.1);
       const fx = (dx / d) * att, fy = (dy / d) * att;
       s.vx -= fx; s.vy -= fy;
       t.vx += fx; t.vy += fy;
     }
     for (let i = 0; i < N; i++) {
       const n = netNodes[i];
-      if (n.isCenter) { n.x = W / 2; n.y = H / 2; continue; }
-      // Mild gravity to center
-      n.vx += (W / 2 - n.x) * 0.08;
-      n.vy += (H / 2 - n.y) * 0.08;
+      if (n.isCenter) { n.x = cx; n.y = cy; continue; }
+      n.vx += (cx - n.x) * 0.16;
+      n.vy += (cy - n.y) * 0.18;
       const vLen = Math.sqrt(n.vx * n.vx + n.vy * n.vy) || 1;
       n.x += (n.vx / vLen) * Math.min(vLen, temp);
       n.y += (n.vy / vLen) * Math.min(vLen, temp);
-      n.x = Math.max(38, Math.min(W - 38, n.x));
-      n.y = Math.max(28, Math.min(H - 28, n.y));
+
+      const ex = (n.x - cx) / maxRx, ey = (n.y - cy) / maxRy;
+      const er = Math.sqrt(ex * ex + ey * ey);
+      if (er > 1) {
+        n.x = cx + (n.x - cx) / er;
+        n.y = cy + (n.y - cy) / er;
+      }
+    }
+  }
+
+  const minSep = N > 45 ? 36 : 44;
+  for (let pass = 0; pass < 28; pass++) {
+    for (let i = 0; i < N; i++) {
+      for (let j = i + 1; j < N; j++) {
+        const a = netNodes[i], b = netNodes[j];
+        const dx = a.x - b.x, dy = a.y - b.y;
+        const d = Math.sqrt(dx * dx + dy * dy) || 0.1;
+        if (d < minSep) {
+          const push = (minSep - d) * 0.5;
+          const ux = dx / d, uy = dy / d;
+          if (!a.isCenter) { a.x += ux * push; a.y += uy * push; }
+          if (!b.isCenter) { b.x -= ux * push; b.y -= uy * push; }
+        }
+      }
+    }
+    for (let i = 0; i < N; i++) {
+      const n = netNodes[i];
+      if (n.isCenter) { n.x = cx; n.y = cy; continue; }
+      n.x = Math.max(44, Math.min(W - 44, n.x));
+      n.y = Math.max(32, Math.min(H - 26, n.y));
     }
   }
 }
 
 function relayoutNetwork() {
-  const c = document.getElementById('net-canvas');
-  if (!c) return;
-  netNodes.forEach((n, i) => {
+  const W = 700, H = 480;
+  netNodes.forEach(n => {
     if (!n.isCenter) {
-      n.x = c.width / 2 + (Math.random() - 0.5) * 320;
-      n.y = c.height / 2 + (Math.random() - 0.5) * 260;
+      n.x = W / 2 + (Math.random() - 0.5) * 320;
+      n.y = H / 2 + (Math.random() - 0.5) * 260;
     }
   });
-  stabilizeForceLayout(c.width, c.height, 140);
+  stabilizeForceLayout(W, H, 150);
   drawNetworkCanvas();
 }
 
 function drawNetworkCanvas() {
   const c = document.getElementById('net-canvas');
   if (!c) return;
-  const ctx = c.getContext('2d');
-  const W = c.width, H = c.height;
+  const W = 700, H = 480;
+  const ctx = setupHiDpiCanvas(c, W, H);
   const colMode = document.getElementById('net-node-color').value;
   ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = '#ffffff';
@@ -254,10 +282,15 @@ function drawNetworkCanvas() {
     ctx.strokeStyle = '#ffffff';
     ctx.stroke();
 
-    ctx.font = n.isCenter ? 'bold 11.5px sans-serif' : '600 10px sans-serif';
+    ctx.font = n.isCenter ? '700 11.5px -apple-system, BlinkMacSystemFont, "Inter", sans-serif' : '600 10px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+    const lbl = g.Symbol || g.Gene;
+    const tw = ctx.measureText(lbl).width;
+    const ly = n.y - rad - 5;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.84)';
+    ctx.fillRect(n.x - tw / 2 - 2.5, ly - 10, tw + 5, 12.5);
     ctx.fillStyle = '#0f172a';
     ctx.textAlign = 'center';
-    ctx.fillText(g.Symbol || g.Gene, n.x, n.y - rad - 4);
+    ctx.fillText(lbl, n.x, ly);
   });
 }
 
@@ -265,8 +298,10 @@ function hitTestNetNode(e) {
   const c = document.getElementById('net-canvas');
   if (!c) return null;
   const r = c.getBoundingClientRect();
-  const mx = ((e.clientX - r.left) / r.width) * c.width;
-  const my = ((e.clientY - r.top) / r.height) * c.height;
+  const lw = parseFloat(c.dataset.logicalW || '700');
+  const lh = parseFloat(c.dataset.logicalH || '480');
+  const mx = ((e.clientX - r.left) / r.width) * lw;
+  const my = ((e.clientY - r.top) / r.height) * lh;
   for (let i = netNodes.length - 1; i >= 0; i--) {
     const n = netNodes[i];
     if ((n.x - mx) ** 2 + (n.y - my) ** 2 <= ((n.rad || 10) + 4) ** 2) return { n, mx, my };
@@ -282,8 +317,10 @@ function onNetMouseMove(e) {
   if (!c) return;
   if (netDragNode) {
     const r = c.getBoundingClientRect();
-    netDragNode.x = Math.max(24, Math.min(c.width - 24, ((e.clientX - r.left) / r.width) * c.width));
-    netDragNode.y = Math.max(24, Math.min(c.height - 24, ((e.clientY - r.top) / r.height) * c.height));
+    const lw = parseFloat(c.dataset.logicalW || '700');
+    const lh = parseFloat(c.dataset.logicalH || '480');
+    netDragNode.x = Math.max(28, Math.min(lw - 28, ((e.clientX - r.left) / r.width) * lw));
+    netDragNode.y = Math.max(28, Math.min(lh - 24, ((e.clientY - r.top) / r.height) * lh));
     drawNetworkCanvas();
     return;
   }
@@ -365,12 +402,12 @@ function renderIslandsTable() {
     const first = (r.members || '').split(/[;, ]+/)[0] || '';
     return `<tr class="clickable" onclick="${first ? `jumpToGene('${escAttr(first)}')` : ''}">
       <td class="mono"><strong>${esc(r.Island_ID)}</strong></td>
-      <td class="mono">${esc(r.Chr)}</td>
+      <td class="mono">${esc(fmtChr(r.Chr))}</td>
       <td class="mono" data-sort="${r.Start}">${(r.Start||0).toLocaleString()}&ndash;${(r.End||0).toLocaleString()}</td>
       <td class="mono" data-sort="${r.n_genes}">${r.n_genes}</td>
       <td class="mono" data-sort="${r.mean_GC}">${num(r.mean_GC, 1)}%</td>
       <td class="mono" data-sort="${r.n_virulence}">${r.n_virulence}</td>
-      <td>${r.pathogenicity_island ? '<span class="pill pill-bad">Pathogenicity Island</span> ' : '<span class="pill pill-info">Genomic Island</span> '} <span class="mono" style="font-size:0.72rem;">${esc((r.members||'').slice(0, 56))}</span></td>
+      <td>${r.pathogenicity_island ? '<span class="pill pill-bad">Pathogenicity Island</span> ' : '<span class="pill pill-info">Genomic Island</span> '} <span class="mono" style="font-size:0.72rem;">${esc(smartTrunc(r.members||'', 56))}</span></td>
     </tr>`;
   }).join('');
 }
@@ -459,7 +496,7 @@ function renderSelectivityView() {
   // 2D Scatter: Bacterial MM-GBSA dG (X) vs Human ATP5F1B dG (Y)
   const pairs = allRows.filter(r => r.Target_Symbol !== 'ATP5F1B_human' && r.MMGBSA_dG_Bind_kcal_mol !== null && r.Human_ATP5F1B_dG_Bind_kcal_mol !== null && (tf === 'ALL' || r.Target_Symbol === tf));
   if (pairs.length) {
-    const W = 620, H = 320, padL = 54, padR = 22, padT = 18, padB = 38;
+    const W = 620, H = 338, padL = 56, padR = 22, padT = 32, padB = 40;
     const allDg = pairs.flatMap(r => [r.MMGBSA_dG_Bind_kcal_mol, r.Human_ATP5F1B_dG_Bind_kcal_mol]);
     const mn = Math.min(...allDg, -75) - 3, mx = Math.max(...allDg, -10) + 3;
     const sx = v => padL + ((v - mn) / (mx - mn)) * (W - padL - padR);
@@ -478,9 +515,9 @@ function renderSelectivityView() {
       <rect x="${padL}" y="${padT}" width="${W - padL - padR}" height="${H - padT - padB}" fill="#ffffff" stroke="#e2e8f0" rx="6"/>
       <line x1="${sx(mn)}" y1="${sy(mn)}" x2="${sx(mx)}" y2="${sy(mx)}" stroke="#94a3b8" stroke-dasharray="4,3"/>
       <line x1="${sx(mn)}" y1="${sy(mn + 3)}" x2="${sx(mx - 3)}" y2="${sy(mx)}" stroke="#137333" stroke-dasharray="3,3"/>
-      <text x="${padL + 10}" y="${padT + 16}" font-size="10" font-weight="600" fill="#137333">Upper-Left: Bacterial-Selective (&Delta;&Delta;G &ge; +3 kcal/mol)</text>
-      <text x="${(padL + W - padR) / 2}" y="${H - 8}" text-anchor="middle" font-size="11" font-weight="600" fill="#475569">Bacterial Target Prime MM-GBSA &Delta;G_bind (kcal/mol, more negative = stronger)</text>
-      <text x="15" y="${(padT + H - padB) / 2}" text-anchor="middle" font-size="11" font-weight="600" fill="#475569" transform="rotate(-90 15 ${(padT + H - padB) / 2})">Human ATP5F1B &Delta;G_bind</text>
+      <text x="${padL + 10}" y="${padT + 17}" font-size="10" font-weight="600" fill="#137333">Upper-Left: Bacterial-Selective (&Delta;&Delta;G &ge; +3 kcal/mol)</text>
+      <text x="${(padL + W - padR) / 2}" y="${H - 8}" text-anchor="middle" font-size="10.8" font-weight="600" fill="#475569">Bacterial Prime MM-GBSA &Delta;G_bind (kcal/mol, more negative = stronger)</text>
+      <text x="16" y="${(padT + H - padB) / 2}" text-anchor="middle" font-size="10.8" font-weight="600" fill="#475569" transform="rotate(-90 16 ${(padT + H - padB) / 2})">Human ATP5F1B &Delta;G_bind</text>
       ${dots}
     </svg>`;
     attachSvgHud('mmgbsa-scatter-wrap', 'BPS_MMGBSA_Human_ATP5F1B_Selectivity', 'Bacterial vs Human ATP5F1B MM-GBSA Selectivity');
@@ -491,14 +528,14 @@ function renderSelectivityView() {
       : ((r.Selectivity_Window || '').startsWith('Moderate') ? 'pill-warn'
       : ((r.Selectivity_Window || '').startsWith('Off-target') ? 'pill-bad' : 'pill-neutral'));
     return `<tr>
-      <td><button class="btn-subtle" style="height:24px;padding:0 7px;" onclick="openDockedPose3D('${escAttr(r.Target_Symbol)}','${escAttr(r.Compound)}')">3D Pose</button></td>
+      <td><button class="btn-subtle" style="height:23px;padding:0 7px;font-size:0.71rem;" onclick="openDockedPose3D('${escAttr(r.Target_Symbol)}','${escAttr(r.Compound)}')">Pose</button></td>
       <td><strong>${esc(r.Target_Symbol)}</strong></td>
       <td>${esc(r.Compound)}</td>
       <td class="mono" data-sort="${r.Docking_Score_kcal_mol ?? 0}">${num(r.Docking_Score_kcal_mol, 2)}</td>
       <td class="mono" data-sort="${r.MMGBSA_dG_Bind_kcal_mol ?? 0}">${num(r.MMGBSA_dG_Bind_kcal_mol, 2)}</td>
       <td class="mono" data-sort="${r.Human_ATP5F1B_dG_Bind_kcal_mol ?? 0}">${num(r.Human_ATP5F1B_dG_Bind_kcal_mol, 2)}</td>
       <td class="mono" data-sort="${r.ddG_Selectivity_vs_ATP5F1B ?? -999}"><strong>${r.ddG_Selectivity_vs_ATP5F1B !== null && r.ddG_Selectivity_vs_ATP5F1B !== undefined ? (r.ddG_Selectivity_vs_ATP5F1B >= 0 ? '+' : '') + num(r.ddG_Selectivity_vs_ATP5F1B, 2) : '—'}</strong></td>
-      <td><span class="pill ${cls}">${esc(r.Selectivity_Window)}</span></td>
+      <td><span class="pill ${cls}" title="${escAttr(r.Selectivity_Window)}">${esc(shortWindowLbl(r.Selectivity_Window))}</span></td>
     </tr>`;
   }).join('');
 
@@ -509,7 +546,7 @@ function renderSelectivityView() {
     <td class="mono"><strong>${num(s.Dscore, 3)}</strong></td>
     <td class="mono">${num(s.SiteScore, 3)}</td>
     <td class="mono">${num(s.Volume_A3, 1)}</td>
-    <td><span class="pill ${(s.Dscore || 0) >= 0.98 ? 'pill-ok' : 'pill-warn'}">${esc(s.Druggability_Class)}</span></td>
+    <td><span class="pill ${(s.Dscore || 0) >= 0.98 ? 'pill-ok' : 'pill-warn'}" title="${escAttr(s.Druggability_Class)}">${(s.Dscore || 0) >= 0.98 ? 'Druggable' : 'Sub-druggable'}</span></td>
     <td><button class="btn-subtle" style="height:23px;padding:0 7px;" onclick="jumpToGene('${escAttr(s.Gene)}')">3D</button></td>
   </tr>`).join('');
 }
@@ -588,7 +625,7 @@ function renderInteractiveScorecard() {
     <td><span class="pill ${x.tier==='Top'?'pill-bad':(x.tier==='Strong'?'pill-info':'pill-neutral')}">${esc(x.tier)}</span></td>
     <td class="mono">${num(x.g.host_log2FC, 2)}</td>
     <td>${x.g.essential === 1 ? '<span class="pill pill-ok">Yes</span>' : 'No'}</td>
-    <td style="font-size:0.74rem;">${esc(x.g.Druggable_Family || x.g.Product || '')}</td>
+    <td style="font-size:0.74rem;">${esc(smartTrunc(x.g.Druggable_Family || x.g.Product || '', 38))}</td>
   </tr>`).join('');
 }
 
@@ -615,7 +652,7 @@ function renderQsarSaliMmpa() {
   (qsar.tukey_tiers || []).filter(t => t.Target === ep).forEach(t => { tukey[t.Model_Key] = t.Tier; });
 
   if (preds.length) {
-    const W = 560, H = 285, padL = 50, padR = 20, padT = 18, padB = 36;
+    const W = 560, H = 298, padL = 52, padR = 20, padT = 32, padB = 38;
     const vals = preds.flatMap(p => [p.Actual, p.Predicted]);
     const mn = Math.min(...vals) - 0.3, mx = Math.max(...vals) + 0.3;
     const sx = v => padL + ((v - mn) / (mx - mn || 1)) * (W - padL - padR);
@@ -740,7 +777,7 @@ function renderPdbCatalogue() {
     <td class="mono" data-sort="${p.resolution_A ?? 99}">${p.resolution_A || '—'}</td>
     <td>${esc(p.method)}</td>
     <td class="mono">${esc(p.bound_ligands || '—')}</td>
-    <td style="font-size:0.75rem;">${esc((p.title || '').slice(0, 72))}</td>
+    <td style="font-size:0.75rem;">${esc(smartTrunc(p.title || '', 72))}</td>
   </tr>`).join('');
 }
 
@@ -766,7 +803,7 @@ function renderClinicalMedchem() {
     return `<div class="chem-card${isAct ? ' active' : ''}" onclick="selectClinicalDrug('${escAttr(r.compound)}')">
       <div>
         <div class="chem-svg-box">${svg}</div>
-        <div style="font-weight:700;font-size:0.84rem;margin-bottom:2px;">${esc(r.compound)}</div>
+        <div style="font-weight:700;font-size:0.84rem;margin-bottom:2px;">${esc(String(r.compound || '').replace(/_/g, ' '))}</div>
         <div class="meta-note">${esc(r.category)}</div>
       </div>
       <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:7px;">
@@ -780,7 +817,7 @@ function renderClinicalMedchem() {
   selectClinicalDrug(activeDrugName, true);
 
   // TPSA vs CNS MPO scatter
-  const W = 540, H = 225, padL = 48, padR = 20, padT = 16, padB = 34;
+  const W = 540, H = 240, padL = 48, padR = 20, padT = 30, padB = 34;
   const sx = v => padL + (Math.min(310, Math.max(0, v)) / 310) * (W - padL - padR);
   const sy = v => H - padB - (Math.min(6, Math.max(0, v)) / 6) * (H - padT - padB);
   const y4 = sy(4.0);
@@ -818,16 +855,23 @@ function selectClinicalDrug(cmpdName, skipGalleryRefresh = false) {
   const linkedGenes = (clin.gene_drugs || []).filter(g => (g.drug || '').toLowerCase() === cmpdName.toLowerCase());
   const svg = CHEM2D[m.compound || cmpdName] || '';
 
+  const renderExpandableText = (label, rawText, maxChars = 220) => {
+    if (!rawText) return '';
+    const txt = String(rawText).trim();
+    if (txt.length <= maxChars) return `<div><strong>${label}:</strong> ${esc(txt)}</div>`;
+    return `<div><strong>${label}:</strong> ${esc(smartTrunc(txt, maxChars))} <details style="display:inline-block;margin-top:2px;"><summary style="cursor:pointer;color:var(--accent);font-weight:600;font-size:0.73rem;">Show full label text</summary><div style="margin-top:4px;padding:6px 9px;background:var(--canvas);border-radius:6px;border:1px solid var(--line-soft);">${esc(txt)}</div></details></div>`;
+  };
+
   document.getElementById('drug-monograph-card').innerHTML = `
     <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
       ${svg ? `<div style="width:150px;height:115px;border:1px solid var(--line-soft);border-radius:10px;padding:4px;background:#fcfcfd;display:flex;align-items:center;justify-content:center;">${svg}</div>` : ''}
       <div style="flex:1;min-width:210px;">
         <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
-          <h2 style="margin:0;font-size:1.12rem;">${esc(m.compound || cmpdName)}</h2>
+          <h2 style="margin:0;font-size:1.12rem;">${esc(String(m.compound || cmpdName).replace(/_/g, ' '))}</h2>
           ${m.chembl_id ? `<span class="pill pill-info mono">${esc(m.chembl_id)}</span>` : ''}
           ${cw && cw.black_box_warning ? '<span class="pill pill-bad">US Boxed Warning</span>' : '<span class="pill pill-ok">No Boxed Warning</span>'}
         </div>
-        <div class="meta-note" style="margin-top:3px;">${esc(m.category || '')}${fda && fda.trade_names ? ' · Brands: '+esc(fda.trade_names.slice(0, 65)) : ''}</div>
+        <div class="meta-note" style="margin-top:3px;">${esc(m.category || '')}${fda && fda.trade_names ? ' · Brands: '+esc(smartTrunc(fda.trade_names, 65)) : ''}</div>
         <div class="mono" style="font-size:0.71rem;color:var(--ink-2);margin-top:6px;word-break:break-all;">SMILES: ${esc(m.canonical_smiles || '—')}</div>
       </div>
     </div>
@@ -842,9 +886,9 @@ function selectClinicalDrug(cmpdName, skipGalleryRefresh = false) {
       <strong>Schrödinger QikProp 3D ADMET (OPLS4):</strong> #stars=<code>${qp.qikprop_stars}</code> · QPlogPo/w=<code>${num(qp.QPlogPo_w,2)}</code> · QPlogS=<code>${num(qp.QPlogS,2)}</code> · QPlogBB=<code>${num(qp.QPlogBB_CNS,2)}</code> · QPlogHERG=<code>${num(qp.QPlogHERG,2)}</code> · Oral Abs=<code>${num(qp.Pct_Human_Oral_Absorption,0)}%</code>
     </div>` : ''}
 
-    <div style="font-size:0.77rem;color:var(--ink-2);display:flex;flex-direction:column;gap:5px;">
-      ${fda && fda.mechanism_of_action ? `<div><strong>FDA Mechanism:</strong> ${esc(fda.mechanism_of_action.slice(0, 240))}</div>` : (cw && cw.mechanism_of_action ? `<div><strong>ChEMBL Mechanism:</strong> ${esc(cw.mechanism_of_action)}</div>` : '')}
-      ${fda && fda.fda_indications ? `<div><strong>Indications:</strong> ${esc(fda.fda_indications.slice(0, 220))}</div>` : ''}
+    <div style="font-size:0.77rem;color:var(--ink-2);display:flex;flex-direction:column;gap:6px;line-height:1.5;">
+      ${fda && fda.mechanism_of_action ? renderExpandableText('FDA Mechanism', fda.mechanism_of_action, 225) : (cw && cw.mechanism_of_action ? renderExpandableText('ChEMBL Mechanism', cw.mechanism_of_action, 225) : '')}
+      ${fda && fda.fda_indications ? renderExpandableText('FDA Indications', fda.fda_indications, 215) : ''}
       ${cw && cw.regulatory_warnings ? `<div style="color:var(--crimson);"><strong>Regulatory Safety:</strong> ${esc(cw.regulatory_warnings)}</div>` : ''}
       ${linkedGenes.length ? `<div><strong>K96243 Target-Family Loci (${linkedGenes.length}):</strong> ${linkedGenes.slice(0, 12).map(g => `<a href="#gene=${escAttr(g.Gene)}" onclick="jumpToGene('${escAttr(g.Gene)}');return false;">${esc(g.Symbol || g.Gene)}</a>`).join(', ')}</div>` : ''}
     </div>
@@ -860,7 +904,7 @@ function renderTrialsAndLit() {
     <td class="mono" data-sort="${t.enrollment || 0}">${t.enrollment ? t.enrollment.toLocaleString() : '—'}</td>
     <td>${esc(t.countries)}</td>
     <td><strong>${esc(t.matched_atlas_drugs)}</strong></td>
-    <td><strong>${esc(t.brief_title)}</strong><div class="meta-note">${esc((t.primary_outcome || '').slice(0, 95))}</div></td>
+    <td><strong>${esc(t.brief_title)}</strong><div class="meta-note">${esc(smartTrunc(t.primary_outcome || '', 96))}</div></td>
   </tr>`).join('');
 
   const litAll = (D.host && D.host.literature) ? D.host.literature : [];
@@ -889,7 +933,7 @@ function renderHostHdtView() {
     <td class="mono" data-sort="${h.mouse_mean_tpm || 0}">${num(h.mouse_mean_tpm, 1)}</td>
     <td class="mono">${esc(h.max_clinical_phase)}</td>
     <td><strong>${esc(h.known_hdt_drugs)}</strong></td>
-    <td style="font-size:0.75rem;">${esc(h.functional_role)}${h.safety_notes ? ' · <span class="meta-note">'+esc(h.safety_notes.slice(0, 75))+'</span>' : ''}</td>
+    <td style="font-size:0.75rem;">${esc(h.functional_role)}${h.safety_notes ? ' · <span class="meta-note">'+esc(smartTrunc(h.safety_notes, 80))+'</span>' : ''}</td>
   </tr>`).join('');
 
   const mTop = (host.mouse_top || []).slice(0, 18);
@@ -1307,7 +1351,7 @@ function initPortal() {
 
   initTermPopovers();
   renderQuickGenePicker();
-  selectGene(currentGene ? currentGene.Gene : 'BPS_RS26365', 'Ceftazidime');
+  selectGene(currentGene ? currentGene.Gene : 'BPS_RS26365', 'CB-5083');
   handleHashRoute();
 
   document.addEventListener('click', e => {

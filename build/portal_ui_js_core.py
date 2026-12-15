@@ -62,11 +62,52 @@ const CLUSTER_PALETTE = [
 let currentGene = GENE_MAP.get('BPS_RS26365') || GENES[0];
 let viewer3d = null;
 let active3dPayload = null;
+let activeRecModel = null;
+let activeLigModel = null;
+let activePocketResi = [];
+let struct3dReqSeq = 0;
 let show3dContacts = true;
 let show3dSurface = false;
 let show2dContactMap = false;
 let spin3dActive = false;
 let activeTabId = 'tab-explorer';
+
+function fmtChr(c) {
+  const s = String(c || '').trim();
+  if (!s) return 'Chr ?';
+  if (s === '1' || s.includes('006350')) return 'Chr 1';
+  if (s === '2' || s.includes('006351')) return 'Chr 2';
+  return s.startsWith('Chr') ? s : ('Chr ' + s);
+}
+function smartTrunc(v, maxLen = 80) {
+  if (v === null || v === undefined || v === '') return '—';
+  const s = String(v).trim();
+  if (s.length <= maxLen) return s;
+  const cut = s.slice(0, maxLen - 1);
+  const sp = cut.lastIndexOf(' ');
+  return (sp > maxLen * 0.55 ? cut.slice(0, sp) : cut).replace(/[,;:\s]+$/, '') + '…';
+}
+function shortWindowLbl(w) {
+  const s = String(w || '').trim();
+  if (!s) return '—';
+  if (s.startsWith('Selective')) return 'Selective (≥+3)';
+  if (s.startsWith('Moderate')) return 'Moderate (0..+3)';
+  if (s.startsWith('Off-target')) return 'Off-target (<0)';
+  if (s.toLowerCase().includes('human')) return 'Human Ref';
+  return smartTrunc(s, 18);
+}
+function setupHiDpiCanvas(c, logicalW, logicalH) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (c.width !== Math.round(logicalW * dpr) || c.height !== Math.round(logicalH * dpr)) {
+    c.width = Math.round(logicalW * dpr);
+    c.height = Math.round(logicalH * dpr);
+  }
+  c.dataset.logicalW = String(logicalW);
+  c.dataset.logicalH = String(logicalH);
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return ctx;
+}
 
 function esc(v) {
   if (v === null || v === undefined || v === '') return '—';
@@ -471,7 +512,7 @@ function updateSearchSuggestions(raw) {
     // 4. ClinicalTrials & BioProjects & HDT
     ((D.clinical && D.clinical.trials) || []).forEach(t => {
       if (`${t.nct_id} ${t.brief_title}`.toLowerCase().includes(q) && items.length < 14) {
-        items.push({ label: `${t.nct_id}: ${t.brief_title.slice(0, 68)}`, cat: 'ClinicalTrial', act: () => { switchTab('tab-clinical'); switchSub('clin-sub','clin-trials',document.getElementById('seg-clin-trials')); } });
+        items.push({ label: `${t.nct_id}: ${smartTrunc(t.brief_title, 68)}`, cat: 'ClinicalTrial', act: () => { switchTab('tab-clinical'); switchSub('clin-sub','clin-trials',document.getElementById('seg-clin-trials')); } });
       }
     });
     ((D.host && D.host.hdt_targets) || []).forEach(h => {
@@ -494,7 +535,7 @@ function updateSearchSuggestions(raw) {
       const hay = `${g.Gene} ${g.Legacy||''} ${g.Symbol||''} ${g.Product||''} ${g.UniProt||''} ${g.PDB||''} ${g.EC_Number||''}`.toLowerCase();
       if (hay.includes(q)) {
         items.push({
-          label: `${g.Symbol || g.Gene} (${g.Gene}${g.Legacy ? ' · '+g.Legacy : ''}) — ${(g.Product || '').slice(0, 58)}`,
+          label: `${g.Symbol || g.Gene} (${g.Gene}${g.Legacy ? ' · '+g.Legacy : ''}) — ${smartTrunc(g.Product || '', 58)}`,
           cat: g.Target_Tier ? `${g.Target_Tier} (${num(g.Target_Priority,1)})` : 'Gene',
           act: () => jumpToGene(g.Gene)
         });
@@ -598,37 +639,61 @@ function populate3DControlsForGene(g, det, preferredLigand = null) {
   const mf = D.struct3d_manifest || {};
   const g2k = mf.gene_to_key || {};
   const p2k = mf.pdb_to_key || {};
+  const u2k = mf.uniprot_to_key || {};
   const opts = [];
+  const seenVals = new Set();
+  const pushOpt = (val, lbl) => {
+    if (!seenVals.has(val)) { seenVals.add(val); opts.push({ val, lbl }); }
+  };
 
   if (g2k[g.Gene]) {
     const bKey = g2k[g.Gene];
-    opts.push({ val: `bundled:${bKey}`, lbl: `Offline Bundled 3D: ${bKey}` });
+    pushOpt(`bundled:${bKey}`, `Offline 3D: ${g.Symbol || bKey}`);
   }
   if (det.pdb_structures && det.pdb_structures.length) {
     det.pdb_structures.forEach(p => {
-      if (p2k[p.pdb_id] && `bundled:${p2k[p.pdb_id]}` !== (opts[0] && opts[0].val)) {
-        opts.push({ val: `bundled:${p2k[p.pdb_id]}`, lbl: `Offline Co-Crystal PDB: ${p.pdb_id} (${p.bound_ligands || 'apo'})` });
-      } else if (!p2k[p.pdb_id]) {
-        opts.push({ val: `rcsb:${p.pdb_id}`, lbl: `RCSB PDB: ${p.pdb_id} (${p.resolution_A || '—'} Å${p.bound_ligands ? ' · '+p.bound_ligands : ''})` });
+      if (p2k[p.pdb_id]) {
+        pushOpt(`bundled:${p2k[p.pdb_id]}`, `Offline PDB: ${p.pdb_id} (${p.bound_ligands || (p.resolution_A ? p.resolution_A + ' Å' : 'X-ray')})`);
+      } else {
+        pushOpt(`rcsb:${p.pdb_id}`, `RCSB PDB: ${p.pdb_id} (${p.resolution_A || '—'} Å${p.bound_ligands ? ' · ' + smartTrunc(p.bound_ligands, 14) : ''})`);
       }
     });
   } else if (g.PDB) {
     g.PDB.split(';').map(x => x.trim()).filter(Boolean).slice(0, 5).forEach(pid => {
-      if (p2k[pid]) opts.push({ val: `bundled:${p2k[pid]}`, lbl: `Offline PDB: ${pid}` });
-      else opts.push({ val: `rcsb:${pid}`, lbl: `RCSB PDB: ${pid}` });
+      if (p2k[pid]) pushOpt(`bundled:${p2k[pid]}`, `Offline PDB: ${pid}`);
+      else pushOpt(`rcsb:${pid}`, `RCSB PDB: ${pid}`);
     });
   }
   if (g.UniProt && g.UniProt !== 'Q63P43') {
     const up = g.UniProt.split(';')[0].trim();
-    if (!opts.some(o => o.lbl.includes(up))) {
-      opts.push({ val: `afdb:${up}`, lbl: `AlphaFold DB: AF-${up}-F1` });
+    if (u2k[up]) {
+      pushOpt(`bundled:${u2k[up]}`, `Offline AlphaFold: AF-${up}`);
+    } else if (!opts.some(o => o.lbl.includes(up))) {
+      pushOpt(`afdb:${up}`, `AlphaFold DB: AF-${up}-F1`);
     }
   }
-  opts.push({ val: `bundled:ATP5F1B_human`, lbl: `Human Counter-Screen: ATP5F1B (P06576)` });
+  pushOpt(`bundled:ATP5F1B_human`, `Human Counter-Screen: ATP5F1B`);
 
   sSel.innerHTML = opts.map(o => `<option value="${escAttr(o.val)}">${esc(o.lbl)}</option>`).join('');
   sSel.dataset.prefLig = preferredLigand || '';
   onChange3DStructure();
+}
+
+function clearViewerWithMessage(msgHtml, hudTxt) {
+  active3dPayload = null;
+  activeRecModel = null;
+  activeLigModel = null;
+  activePocketResi = [];
+  if (viewer3d) {
+    try { viewer3d.clear(); viewer3d.render(); } catch (e) {}
+    viewer3d = null;
+  }
+  const canvasEl = document.getElementById('mol3d-canvas');
+  const hud = document.getElementById('mol3d-hud');
+  if (canvasEl) {
+    canvasEl.innerHTML = `<div style="padding:28px 26px;color:#cbd5e1;font-size:0.82rem;line-height:1.65;max-width:560px;">${msgHtml}</div>`;
+  }
+  if (hud) hud.textContent = hudTxt || 'Structure Notice';
 }
 
 function onChange3DStructure() {
@@ -638,10 +703,14 @@ function onChange3DStructure() {
   const canvasEl = document.getElementById('mol3d-canvas');
   if (!sSel || !canvasEl) return;
 
+  const reqId = ++struct3dReqSeq;
+
   if (currentGene && currentGene.UniProt === 'Q63P43' && (!sSel.value || sSel.value.startsWith('afdb:'))) {
-    active3dPayload = null;
-    canvasEl.innerHTML = '<div style="padding:26px;color:#cbd5e1;font-size:0.82rem;line-height:1.6;"><strong>Q63P43 (tssM, 1,302 aa)</strong> exceeds the 1,280-residue bacterial TrEMBL length cutoff in AlphaFold DB v6. Inspect its InterPro domain architecture in the dual biological track above or switch to Human Counter-Screen / another locus.</div>';
-    hud.textContent = 'tssM (Q63P43 · 1,302 aa)';
+    pSel.style.display = 'none';
+    clearViewerWithMessage(
+      '<strong>Q63P43 (tssM, 1,302 aa)</strong> exceeds the 1,280-residue bacterial TrEMBL single-chain cutoff in AlphaFold DB v6. Inspect its InterPro domain architecture in the dual biological track above, or switch the dropdown above to <strong>Human Counter-Screen: ATP5F1B</strong> / another locus.',
+      'tssM (Q63P43 · 1,302 aa — exceeds AFDB 1,280-aa cutoff)'
+    );
     return;
   }
 
@@ -653,11 +722,12 @@ function onChange3DStructure() {
     const key = val.slice(8);
     hud.textContent = `Loading offline 3D coordinates (${key})...`;
     loadBundledStructChunk(key).then(payload => {
+      if (reqId !== struct3dReqSeq) return;
       active3dPayload = payload;
       const poseNames = Object.keys(payload.poses || {});
       if (poseNames.length) {
         pSel.style.display = '';
-        pSel.innerHTML = `<option value="NONE">Receptor Only (No Docked Ligand)</option>` +
+        pSel.innerHTML = `<option value="NONE">Receptor Only (Apo / Cartoon)</option>` +
           poseNames.map(cn => {
             const po = payload.poses[cn];
             const tag = po.ddg_human !== null && po.ddg_human !== undefined
@@ -667,49 +737,74 @@ function onChange3DStructure() {
           }).join('');
         pSel.value = (prefLig && payload.poses[prefLig]) ? prefLig : poseNames[0];
       } else {
-        pSel.innerHTML = '<option value="NONE">Co-Crystal / Apo Receptor</option>';
+        pSel.innerHTML = '<option value="NONE">Co-Crystal / Receptor</option>';
         pSel.style.display = 'none';
       }
       refresh3DScene();
       if (show2dContactMap) draw2DContactCanvas();
     }).catch(err => {
-      hud.textContent = err.message;
+      if (reqId !== struct3dReqSeq) return;
+      clearViewerWithMessage(`Could not load offline 3D bundle <code>${esc(key)}</code>: ${esc(err.message)}`, 'Offline bundle error');
     });
   } else if (val.startsWith('rcsb:')) {
     const pdbId = val.slice(5);
     pSel.style.display = 'none';
     hud.textContent = `Fetching RCSB PDB ${pdbId}...`;
-    fetch(`https://files.rcsb.org/download/${pdbId}.pdb`).then(r => {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.text();
-    }).then(pdbTxt => {
-      active3dPayload = { key: pdbId, symbol: currentGene.Symbol || pdbId, accession: pdbId, source: 'pdb', pocket: `RCSB ${pdbId}`, pdb: pdbTxt, ca: parseCaFromPdb(pdbTxt), poses: {} };
-      refresh3DScene();
-      if (show2dContactMap) draw2DContactCanvas();
-    }).catch(() => {
-      hud.textContent = `Offline / RCSB ${pdbId} unreachable`;
-    });
+    fetch(`https://files.rcsb.org/download/${pdbId}.pdb`)
+      .then(r => r.ok ? r.text().then(t => ({ txt: t, fmt: 'pdb' })) : Promise.reject())
+      .catch(() => fetch(`https://files.rcsb.org/download/${pdbId}.cif`).then(r2 => {
+        if (!r2.ok) throw new Error('HTTP ' + r2.status);
+        return r2.text().then(t => ({ txt: t, fmt: 'cif' }));
+      }))
+      .then(({ txt, fmt }) => {
+        if (reqId !== struct3dReqSeq) return;
+        active3dPayload = {
+          key: pdbId, symbol: (currentGene && currentGene.Symbol) || pdbId,
+          accession: pdbId, source: 'pdb', format: fmt,
+          pocket: `RCSB ${pdbId}`, pdb: txt,
+          ca: fmt === 'pdb' ? parseCaFromPdb(txt) : [], poses: {}
+        };
+        refresh3DScene();
+        if (show2dContactMap) draw2DContactCanvas();
+      }).catch(() => {
+        if (reqId !== struct3dReqSeq) return;
+        clearViewerWithMessage(
+          `External RCSB download for <strong>${esc(pdbId)}</strong> was blocked or offline. Select an <strong>Offline 3D / Offline PDB</strong> option in the structure menu above or open <a href="https://www.rcsb.org/structure/${encodeURIComponent(pdbId)}" target="_blank" rel="noopener" style="color:#38bdf8;">RCSB ${esc(pdbId)} &nearr;</a>.`,
+          `Offline / RCSB ${pdbId} unreachable`
+        );
+      });
   } else if (val.startsWith('afdb:')) {
     const up = val.slice(5);
     pSel.style.display = 'none';
     hud.textContent = `Fetching AlphaFold AF-${up}-F1...`;
     fetch(`https://alphafold.ebi.ac.uk/files/AF-${up}-F1-model_v6.pdb`)
-      .then(r => r.ok ? r.text() : fetch(`https://alphafold.ebi.ac.uk/files/AF-${up}-F1-model_v4.pdb`).then(r2 => r2.ok ? r2.text() : Promise.reject()))
-      .then(pdbTxt => {
-        active3dPayload = { key: up, symbol: currentGene.Symbol || up, accession: up, source: 'alphafold', pocket: `AlphaFold ${up}`, pdb: pdbTxt, ca: parseCaFromPdb(pdbTxt), poses: {} };
+      .then(r => r.ok ? r.text().then(t => ({ txt: t, fmt: 'pdb' })) : Promise.reject())
+      .catch(() => fetch(`https://alphafold.ebi.ac.uk/files/AF-${up}-F1-model_v4.pdb`).then(r2 => r2.ok ? r2.text().then(t => ({ txt: t, fmt: 'pdb' })) : Promise.reject()))
+      .catch(() => fetch(`https://alphafold.ebi.ac.uk/api/prediction/${up}`).then(r3 => r3.ok ? r3.json() : Promise.reject()).then(arr => {
+        const entry = Array.isArray(arr) ? arr[0] : null;
+        if (entry && entry.pdbUrl) return fetch(entry.pdbUrl).then(r4 => r4.text()).then(t => ({ txt: t, fmt: 'pdb' }));
+        if (entry && entry.cifUrl) return fetch(entry.cifUrl).then(r5 => r5.text()).then(t => ({ txt: t, fmt: 'cif' }));
+        throw new Error('No AFDB entry');
+      }))
+      .then(({ txt, fmt }) => {
+        if (reqId !== struct3dReqSeq) return;
+        active3dPayload = {
+          key: up, symbol: (currentGene && currentGene.Symbol) || up,
+          accession: up, source: 'alphafold', format: fmt,
+          pocket: `AlphaFold ${up}`, pdb: txt,
+          ca: fmt === 'pdb' ? parseCaFromPdb(txt) : [], poses: {}
+        };
         refresh3DScene();
         if (show2dContactMap) draw2DContactCanvas();
       }).catch(() => {
-        // Fallback through AlphaFold prediction metadata API
-        fetch(`https://alphafold.ebi.ac.uk/api/prediction/${up}`).then(r => r.json()).then(arr => {
-          if (arr && arr[0] && arr[0].pdbUrl) return fetch(arr[0].pdbUrl).then(r3 => r3.text());
-          throw new Error('No AFDB model');
-        }).then(pdbTxt => {
-          active3dPayload = { key: up, symbol: currentGene.Symbol || up, accession: up, source: 'alphafold', pocket: `AlphaFold ${up}`, pdb: pdbTxt, ca: parseCaFromPdb(pdbTxt), poses: {} };
-          refresh3DScene();
-        }).catch(() => {
-          hud.textContent = `No AlphaFold structure available for ${up}`;
-        });
+        if (reqId !== struct3dReqSeq) return;
+        const hasPdb = currentGene && currentGene.PDB;
+        clearViewerWithMessage(
+          hasPdb
+            ? `UniProt accession <strong>${esc(up)}</strong> has no separate AlphaFold DB monomer entry, as this locus is experimentally resolved in RCSB PDB (<strong>${esc(currentGene.PDB)}</strong>). Select an <strong>Offline 3D / PDB</strong> crystal structure from the top-left menu.`
+            : `AlphaFold DB coordinate fetch for <strong>${esc(up)}</strong> was unavailable or blocked offline. Open <a href="https://alphafold.ebi.ac.uk/entry/${encodeURIComponent(up)}" target="_blank" rel="noopener" style="color:#38bdf8;">AlphaFold DB (${esc(up)}) &nearr;</a>.`,
+          hasPdb ? `${up} covered by X-ray PDB (${currentGene.PDB.split(';')[0]})` : `No AlphaFold structure loaded for ${up}`
+        );
       });
   }
 }
@@ -732,7 +827,7 @@ function parseCaFromPdb(txt) {
 function ensureViewer3D() {
   const el = document.getElementById('mol3d-canvas');
   if (!el || typeof $3Dmol === 'undefined') return null;
-  if (!viewer3d) {
+  if (!viewer3d || !el.querySelector('canvas')) {
     el.innerHTML = '';
     viewer3d = $3Dmol.createViewer(el, { backgroundColor: '#111315', antialias: true });
   }
@@ -742,121 +837,175 @@ function ensureViewer3D() {
 function refresh3DScene() {
   const v = ensureViewer3D();
   const hud = document.getElementById('mol3d-hud');
-  if (!v || !active3dPayload) return;
+  const leg = document.getElementById('mol3d-legend');
+  if (!v || !active3dPayload || !active3dPayload.pdb) return;
 
-  v.clear();
-  v.removeAllShapes();
-  v.removeAllSurfaces();
-  v.removeAllLabels();
+  try {
+    v.clear();
+    v.removeAllShapes();
+    v.removeAllSurfaces();
+    v.removeAllLabels();
 
-  const p = active3dPayload;
-  const recModel = v.addModel(p.pdb, 'pdb');
-  const colMode = document.getElementById('mol3d-color').value;
-  const det = (D.details && currentGene && D.details[currentGene.Gene]) ? D.details[currentGene.Gene] : {};
-  const domains = det.interpro || [];
-  const domColors = ['#0ea5e9', '#10b981', '#f59e0b', '#a855f7', '#ec4899', '#14b8a6'];
+    const p = active3dPayload;
+    const fmt = p.format || 'pdb';
+    const recModel = v.addModel(p.pdb, fmt);
+    activeRecModel = recModel;
+    activeLigModel = null;
 
-  if (colMode === 'plddt') {
-    recModel.setStyle({ hetflag: false }, {
-      cartoon: {
-        colorfunc: a => a.b >= 90 ? '#0053d6' : (a.b >= 70 ? '#65cbf3' : (a.b >= 50 ? '#ffdb13' : '#ff7d45'))
-      }
-    });
-  } else if (colMode === 'domain' && domains.length) {
-    recModel.setStyle({ hetflag: false }, { cartoon: { color: '#475569' } });
-    domains.slice(0, 6).forEach((d, idx) => {
-      if (d.start_pos && d.end_pos) {
-        const range = [];
-        for (let r = d.start_pos; r <= d.end_pos; r++) range.push(r);
-        recModel.setStyle({ hetflag: false, resi: range }, { cartoon: { color: domColors[idx % domColors.length] } });
-      }
-    });
-  } else if (colMode === 'pocket') {
-    recModel.setStyle({ hetflag: false }, { cartoon: { color: '#334155', opacity: 0.82 } });
-  } else {
-    recModel.setStyle({ hetflag: false }, { cartoon: { color: 'spectrum' } });
-  }
+    const colMode = document.getElementById('mol3d-color').value;
+    const det = (D.details && currentGene && D.details[currentGene.Gene]) ? D.details[currentGene.Gene] : {};
+    const domains = det.interpro || [];
+    const domColors = ['#0ea5e9', '#10b981', '#f59e0b', '#a855f7', '#ec4899', '#14b8a6'];
 
-  // Style any native PDB co-crystal HETATM ligands
-  recModel.setStyle({ hetflag: true }, { stick: { radius: 0.22, colorscheme: 'greenCarbon' } });
+    const poseSelEl = document.getElementById('mol3d-pose-sel');
+    const poseKey = (poseSelEl && poseSelEl.style.display !== 'none') ? poseSelEl.value : 'NONE';
+    const pose = (p.poses && poseKey && poseKey !== 'NONE') ? p.poses[poseKey] : null;
 
-  const poseKey = document.getElementById('mol3d-pose-sel').value;
-  const pose = (p.poses && poseKey && poseKey !== 'NONE') ? p.poses[poseKey] : null;
-  let pocketResNums = [];
-  if (pose && pose.contacts && pose.contacts.length) {
-    pocketResNums = pose.contacts;
-  } else if (det.sitemap && det.sitemap[0] && det.sitemap[0].Pocket_Residues) {
-    pocketResNums = (det.sitemap[0].Pocket_Residues.match(/\d+/g) || []).map(Number);
-  }
-
-  if (pocketResNums.length && (show3dContacts || colMode === 'pocket')) {
-    recModel.addStyle({ hetflag: false, resi: pocketResNums }, {
-      stick: { radius: 0.13, colorscheme: 'orangeCarbon' }
-    });
-  }
-
-  if (pose && pose.sdf) {
-    const ligModel = v.addModel(pose.sdf, 'sdf');
-    ligModel.setStyle({}, {
-      stick: { radius: 0.25, colorscheme: 'greenCarbon' },
-      sphere: { scale: 0.26, colorscheme: 'greenCarbon' }
-    });
-    if (show3dContacts && pose.hbonds && pose.hbonds.length) {
-      pose.hbonds.forEach(hb => {
-        v.addCylinder({
-          start: { x: hb[0], y: hb[1], z: hb[2] },
-          end: { x: hb[3], y: hb[4], z: hb[5] },
-          radius: 0.06,
-          color: '#ef4444',
-          dashed: true,
-          fromCap: 1,
-          toCap: 1
+    if (colMode === 'plddt') {
+      if (p.source === 'pdb') {
+        recModel.setStyle({ hetflag: false }, {
+          cartoon: {
+            colorfunc: a => a.b <= 20 ? '#0053d6' : (a.b <= 38 ? '#65cbf3' : (a.b <= 55 ? '#ffdb13' : '#ff7d45'))
+          }
         });
-        v.addLabel(`${hb[6]} (${hb[7]}Å)`, {
-          position: { x: hb[3], y: hb[4], z: hb[5] },
-          fontSize: 10,
-          fontColor: '#fde68a',
-          backgroundColor: 'rgba(17,19,21,0.75)',
-          borderThickness: 0
+      } else {
+        recModel.setStyle({ hetflag: false }, {
+          cartoon: {
+            colorfunc: a => a.b >= 90 ? '#0053d6' : (a.b >= 70 ? '#65cbf3' : (a.b >= 50 ? '#ffdb13' : '#ff7d45'))
+          }
         });
+      }
+    } else if (colMode === 'domain' && domains.length) {
+      recModel.setStyle({ hetflag: false }, { cartoon: { color: '#475569' } });
+      domains.slice(0, 6).forEach((d, idx) => {
+        if (d.start_pos && d.end_pos) {
+          const range = [];
+          for (let r = d.start_pos; r <= d.end_pos; r++) range.push(r);
+          recModel.setStyle({ hetflag: false, resi: range }, { cartoon: { color: domColors[idx % domColors.length] } });
+        }
       });
+    } else if (colMode === 'pocket') {
+      recModel.setStyle({ hetflag: false }, { cartoon: { color: '#3b4758', opacity: 0.85 } });
+    } else {
+      recModel.setStyle({ hetflag: false }, { cartoon: { color: 'spectrum' } });
     }
-  }
 
-  if (show3dSurface) {
-    const surfSel = pocketResNums.length ? { hetflag: false, resi: pocketResNums } : { hetflag: false };
-    v.addSurface($3Dmol.SurfaceType.VDW, { opacity: 0.58, color: '#38bdf8' }, surfSel);
-  }
+    // Show crystallographic HETATM ligands when no separate Glide SDF pose is overlaid
+    if (!pose) {
+      recModel.setStyle({ hetflag: true }, {
+        stick: { radius: 0.22, colorscheme: 'greenCarbon' },
+        sphere: { scale: 0.24, colorscheme: 'greenCarbon' }
+      });
+    } else {
+      recModel.setStyle({ hetflag: true }, {});
+    }
 
-  if (pose) {
-    v.zoomTo({ model: 1 }, 350);
-    const mmTxt = pose.mmgbsa !== null ? ` · MM-GBSA ${pose.mmgbsa} kcal/mol` : '';
-    const ddgTxt = (pose.ddg_human !== null && pose.ddg_human !== undefined) ? ` · ΔΔG vs ATP5F1B ${pose.ddg_human >= 0 ? '+' : ''}${pose.ddg_human} kcal/mol` : '';
-    hud.textContent = `${p.symbol} (${p.accession}) + ${poseKey} · Glide ${pose.dock}${mmTxt}${ddgTxt}`;
-  } else {
-    v.zoomTo({}, 300);
-    hud.textContent = `${p.symbol} (${p.accession}) · ${p.pocket || p.source} · ${(p.ca || []).length} aa`;
+    let pocketResNums = [];
+    if (pose && pose.contacts && pose.contacts.length) {
+      pocketResNums = pose.contacts;
+    } else if (det.sitemap && det.sitemap[0] && det.sitemap[0].Pocket_Residues && p.key !== 'ATP5F1B_human') {
+      pocketResNums = (det.sitemap[0].Pocket_Residues.match(/\d+/g) || []).map(Number);
+    }
+    activePocketResi = pocketResNums;
+
+    // IMPORTANT: 3Dmol GLModel uses setStyle(sel, style, add=true) to overlay sticks onto cartoon
+    if (pocketResNums.length && (show3dContacts || colMode === 'pocket')) {
+      recModel.setStyle(
+        { hetflag: false, resi: pocketResNums },
+        { stick: { radius: 0.14, colorscheme: 'orangeCarbon' } },
+        true
+      );
+    }
+
+    if (pose && pose.sdf) {
+      const ligModel = v.addModel(pose.sdf, 'sdf');
+      activeLigModel = ligModel;
+      ligModel.setStyle({}, {
+        stick: { radius: 0.25, colorscheme: 'greenCarbon' },
+        sphere: { scale: 0.27, colorscheme: 'greenCarbon' }
+      });
+      if (show3dContacts && pose.hbonds && pose.hbonds.length) {
+        pose.hbonds.forEach(hb => {
+          v.addCylinder({
+            start: { x: hb[0], y: hb[1], z: hb[2] },
+            end: { x: hb[3], y: hb[4], z: hb[5] },
+            radius: 0.065,
+            color: '#ef4444',
+            dashed: true,
+            fromCap: 1,
+            toCap: 1
+          });
+          v.addLabel(`${hb[6]} (${hb[7]}Å)`, {
+            position: { x: hb[3], y: hb[4], z: hb[5] },
+            fontSize: 10.5,
+            fontColor: '#fde68a',
+            backgroundColor: 'rgba(17,19,21,0.78)',
+            borderThickness: 0
+          });
+        });
+      }
+    }
+
+    if (show3dSurface) {
+      const surfSel = pocketResNums.length
+        ? { model: recModel, hetflag: false, resi: pocketResNums }
+        : { model: recModel, hetflag: false };
+      v.addSurface($3Dmol.SurfaceType.VDW, { opacity: 0.56, color: '#38bdf8' }, surfSel);
+    }
+
+    if (leg) {
+      const confBadge = p.source === 'pdb'
+        ? `<span><i class="swatch" style="background:#0053d6;"></i>B-factor &le;20 &Aring;&sup2;</span><span><i class="swatch" style="background:#65cbf3;"></i>20&ndash;38</span><span><i class="swatch" style="background:#ffdb13;"></i>38&ndash;55</span>`
+        : `<span><i class="swatch" style="background:#0053d6;"></i>pLDDT &ge;90</span><span><i class="swatch" style="background:#65cbf3;"></i>70&ndash;90</span><span><i class="swatch" style="background:#ffdb13;"></i>50&ndash;70</span>`;
+      leg.innerHTML = `${confBadge}<span><i class="swatch" style="background:#10b981;"></i>Docked / Co-Crystal Ligand</span><span><i class="swatch" style="background:#f59e0b;"></i>4.5 &Aring; Pocket Shell</span><span><i class="swatch" style="background:#ef4444;"></i>Polar H-Bond (&le;3.5 &Aring;)</span>`;
+    }
+
+    v.resize();
+    if (pose && activeLigModel) {
+      if (pocketResNums.length >= 3) {
+        v.zoomTo({ model: recModel, resi: pocketResNums }, 0);
+        v.zoom(0.86);
+      } else {
+        v.zoomTo({ model: activeLigModel }, 0);
+        v.zoom(0.65);
+      }
+      const mmTxt = pose.mmgbsa !== null ? ` · MM-GBSA ${pose.mmgbsa} kcal/mol` : '';
+      const ddgTxt = (pose.ddg_human !== null && pose.ddg_human !== undefined)
+        ? ` · ΔΔG vs ATP5F1B ${pose.ddg_human >= 0 ? '+' : ''}${pose.ddg_human} kcal/mol`
+        : '';
+      hud.textContent = `${p.symbol} (${p.accession}) + ${poseKey} · Glide ${pose.dock}${mmTxt}${ddgTxt}`;
+    } else {
+      v.zoomTo({ model: recModel }, 0);
+      const aaCnt = (p.ca && p.ca.length) ? ` · ${p.ca.length} aa` : '';
+      hud.textContent = `${p.symbol} (${p.accession}) · ${smartTrunc(p.pocket || p.source, 54)}${aaCnt}`;
+    }
+    v.spin(spin3dActive ? 'y' : false);
+    v.render();
+  } catch (err) {
+    console.error('3Dmol scene error:', err);
+    if (hud) hud.textContent = '3D scene notice: ' + err.message;
   }
-  v.spin(spin3dActive ? 'y' : false);
-  v.render();
 }
 
 function zoomToPocket3D() {
   if (!viewer3d || !active3dPayload) return;
-  const poseKey = document.getElementById('mol3d-pose-sel').value;
-  if (active3dPayload.poses && active3dPayload.poses[poseKey]) {
-    viewer3d.zoomTo({ model: 1 }, 400);
+  if (activeLigModel && activePocketResi.length >= 3 && activeRecModel) {
+    viewer3d.zoomTo({ model: activeRecModel, resi: activePocketResi }, 360);
+  } else if (activeLigModel) {
+    viewer3d.zoomTo({ model: activeLigModel }, 360);
   } else if (active3dPayload.center) {
     const [x, y, z] = active3dPayload.center;
-    viewer3d.zoomTo({ within: { distance: 10, sel: { x, y, z } } }, 400);
-  } else {
-    viewer3d.zoomTo({ hetflag: true }, 400);
+    viewer3d.zoomTo({ within: { distance: 11, sel: { x, y, z } } }, 360);
+  } else if (activePocketResi.length && activeRecModel) {
+    viewer3d.zoomTo({ model: activeRecModel, resi: activePocketResi }, 360);
+  } else if (activeRecModel) {
+    viewer3d.zoomTo({ model: activeRecModel, hetflag: true }, 360);
   }
   viewer3d.render();
 }
 function resetFull3D() {
   if (!viewer3d) return;
-  viewer3d.zoomTo({}, 350);
+  viewer3d.zoomTo(activeRecModel ? { model: activeRecModel } : {}, 340);
   viewer3d.render();
 }
 function toggleContacts3D() {
