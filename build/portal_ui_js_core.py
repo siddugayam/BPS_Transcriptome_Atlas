@@ -1,0 +1,959 @@
+#!/usr/bin/env python3
+"""portal_ui_js_core.py — Core JavaScript engine for BPS Transcriptome Atlas
+(v1.4.0): full-genome hydration, Omni-Search (Cmd+K / /), KaTeX popovers,
+contextual guide drawer, universal SVG/Canvas HUD zoom/pan/export/lightbox,
+sortable tables, and 3Dmol.js offline docked-pose + 2D C-alpha contact map."""
+
+PORTAL_JS_CORE = r"""
+const D = window.BPS_ATLAS_DATA || {};
+const OM = window.BPS_OMICS_DATA || {};
+const CHEM2D = window.BPS_CHEM2D_SVGS || {};
+window.BPS_STRUCT3D_CACHE = window.BPS_STRUCT3D_CACHE || {};
+
+const COLS = (D.genes && D.genes.cols) ? D.genes.cols : [];
+const GENES = ((D.genes && D.genes.rows) ? D.genes.rows : []).map((r, idx) => {
+  const o = { _idx: idx };
+  for (let i = 0; i < COLS.length; i++) o[COLS[i]] = r[i];
+  return o;
+});
+
+const GENE_MAP = new Map();
+const ORDER_MAP = new Map(); // "Chr:Gene_order" -> gene
+const GENES_BY_CHR_ORDER = [...GENES].sort((a, b) => {
+  const ca = String(a.Chr || '1'), cb = String(b.Chr || '1');
+  if (ca !== cb) return ca.localeCompare(cb);
+  return (a.Gene_order || a.Start || 0) - (b.Gene_order || b.Start || 0);
+});
+GENES_BY_CHR_ORDER.forEach((g, i) => { g._chrOrderIdx = i; });
+
+GENES.forEach(g => {
+  GENE_MAP.set(String(g.Gene).toUpperCase(), g);
+  if (g.Legacy) GENE_MAP.set(String(g.Legacy).toUpperCase(), g);
+  if (g.Symbol && !GENE_MAP.has(String(g.Symbol).toUpperCase())) {
+    GENE_MAP.set(String(g.Symbol).toUpperCase(), g);
+  }
+  if (g.Chr && g.Gene_order !== null && g.Gene_order !== undefined) {
+    ORDER_MAP.set(`${g.Chr}:${g.Gene_order}`, g);
+  }
+});
+
+const COND_LABELS = {
+  Mouse_Infection: 'Mouse infection (in vivo)',
+  Human_Associated: 'Ex-vivo human serum',
+  Biofilm: 'Biofilm',
+  Stress_Response: 'Stress response (in vitro)',
+  Mutant_Study: 'Genetic mutant panel',
+  Pure_Bacterial: 'Pure culture (in vitro)',
+};
+const COND_COLORS = {
+  Mouse_Infection: '#c5221f',
+  Human_Associated: '#d97706',
+  Biofilm: '#00709b',
+  Stress_Response: '#7c3aed',
+  Mutant_Study: '#0d9488',
+  Pure_Bacterial: '#475569',
+};
+const QC_COLORS = { A: '#137333', B: '#00709b', C: '#b06000', D: '#c5221f' };
+const CLUSTER_PALETTE = [
+  '#00709b','#137333','#c5221f','#b06000','#7c3aed','#0d9488',
+  '#db2777','#2563eb','#65a30d','#ea580c','#4f46e5','#475569'
+];
+
+let currentGene = GENE_MAP.get('BPS_RS26365') || GENES[0];
+let viewer3d = null;
+let active3dPayload = null;
+let show3dContacts = true;
+let show3dSurface = false;
+let show2dContactMap = false;
+let spin3dActive = false;
+let activeTabId = 'tab-explorer';
+
+function esc(v) {
+  if (v === null || v === undefined || v === '') return '—';
+  return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function escAttr(v) {
+  if (v === null || v === undefined) return '';
+  return String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function num(v, d = 2) {
+  return (v === null || v === undefined || v === '' || Number.isNaN(Number(v))) ? '—' : Number(v).toFixed(d);
+}
+function sci(v) {
+  if (v === null || v === undefined || v === '' || Number.isNaN(Number(v))) return '—';
+  const x = Number(v);
+  if (x === 0) return '<1e-300';
+  if (x >= 0.001 && x < 1000) return x.toFixed(x >= 1 ? 2 : 4);
+  return x.toExponential(2);
+}
+function downloadBlob(content, filename, mime = 'text/csv;charset=utf-8') {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 250);
+}
+function rowsToCSV(cols, rows) {
+  const hdr = cols.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',');
+  const body = rows.map(r => cols.map(c => {
+    const v = r[c];
+    return `"${String(v === null || v === undefined ? '' : v).replace(/"/g,'""')}"`;
+  }).join(','));
+  return [hdr, ...body].join('\n');
+}
+
+/* ---------------- Tab & Subpanel Navigation ---------------- */
+function switchTab(tabId, btn, skipHash = false) {
+  activeTabId = tabId;
+  document.querySelectorAll('main .panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.topbar .nav-tab').forEach(b => b.classList.remove('active'));
+  const el = document.getElementById(tabId);
+  if (el) el.classList.add('active');
+  const b = btn || document.getElementById('btn-' + tabId);
+  if (b) b.classList.add('active');
+  if (!skipHash) {
+    if (tabId === 'tab-explorer' && currentGene) {
+      history.replaceState(null, '', '#gene=' + currentGene.Gene);
+    } else {
+      history.replaceState(null, '', '#tab=' + tabId.replace('tab-', ''));
+    }
+  }
+  if (tabId === 'tab-explorer' && viewer3d) {
+    setTimeout(() => { try { viewer3d.resize(); viewer3d.render(); } catch (e) {} }, 40);
+  } else if (tabId === 'tab-atlases') {
+    renderSampleAtlas();
+  } else if (tabId === 'tab-de') {
+    renderDePlot();
+  } else if (tabId === 'tab-networks') {
+    renderNetworkGraph();
+  } else if (tabId === 'tab-selectivity') {
+    renderSelectivityView();
+  } else if (tabId === 'tab-clinical') {
+    renderClinicalMedchem();
+  } else if (tabId === 'tab-docs') {
+    renderFormulaGallery();
+  }
+}
+
+function switchSub(groupClass, subId, btn) {
+  document.querySelectorAll('.subpanel.' + groupClass).forEach(p => p.classList.remove('active'));
+  const target = document.getElementById(subId);
+  if (target) target.classList.add('active');
+  if (btn && btn.parentElement) {
+    btn.parentElement.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+}
+
+function jumpToGene(geneKey, preferredLigand = null) {
+  switchTab('tab-explorer', document.getElementById('btn-tab-explorer'), true);
+  selectGene(geneKey, preferredLigand);
+}
+
+/* ---------------- Universal Table Sorting ---------------- */
+const tableSortState = {};
+function sortTableBy(tableId, colIdx, mode = 'str') {
+  const tbl = document.getElementById(tableId);
+  if (!tbl || !tbl.tBodies[0]) return;
+  const tbody = tbl.tBodies[0];
+  const key = `${tableId}:${colIdx}`;
+  const asc = tableSortState[key] === 'desc';
+  tableSortState[key] = asc ? 'asc' : 'desc';
+
+  tbl.querySelectorAll('th.sortable').forEach((th, idx) => {
+    th.classList.remove('sort-asc', 'sort-desc');
+  });
+  const ths = tbl.querySelectorAll('thead th');
+  if (ths[colIdx]) ths[colIdx].classList.add(asc ? 'sort-asc' : 'sort-desc');
+
+  const rows = Array.from(tbody.rows);
+  rows.sort((ra, rb) => {
+    const ca = ra.cells[colIdx], cb = rb.cells[colIdx];
+    const va = ca ? (ca.getAttribute('data-sort') ?? ca.textContent.trim()) : '';
+    const vb = cb ? (cb.getAttribute('data-sort') ?? cb.textContent.trim()) : '';
+    if (mode === 'num') {
+      const na = parseFloat(String(va).replace(/[^0-9eE.+-]/g, ''));
+      const nb = parseFloat(String(vb).replace(/[^0-9eE.+-]/g, ''));
+      const fa = Number.isNaN(na) ? (asc ? Infinity : -Infinity) : na;
+      const fb = Number.isNaN(nb) ? (asc ? Infinity : -Infinity) : nb;
+      return asc ? (fa - fb) : (fb - fa);
+    }
+    return asc ? String(va).localeCompare(String(vb)) : String(vb).localeCompare(String(va));
+  });
+  rows.forEach(r => tbody.appendChild(r));
+}
+
+/* ---------------- Floating Dark Plot Tooltip & Lightbox ---------------- */
+function showPlotTip(evt, headHtml, rowsHtml) {
+  const tip = document.getElementById('dyn-plot-tip');
+  if (!tip) return;
+  tip.innerHTML = `<div class="dt-head">${headHtml}</div>` +
+    (Array.isArray(rowsHtml) ? rowsHtml.map(r => `<div class="dt-row">${r}</div>`).join('') : `<div class="dt-row">${rowsHtml}</div>`);
+  tip.style.display = 'block';
+  const pad = 14;
+  let x = evt.clientX + pad;
+  let y = evt.clientY + pad;
+  const rect = tip.getBoundingClientRect();
+  if (x + rect.width > window.innerWidth - 10) x = evt.clientX - rect.width - pad;
+  if (y + rect.height > window.innerHeight - 10) y = evt.clientY - rect.height - pad;
+  tip.style.left = Math.max(8, x) + 'px';
+  tip.style.top = Math.max(8, y) + 'px';
+}
+function hidePlotTip() {
+  const tip = document.getElementById('dyn-plot-tip');
+  if (tip) tip.style.display = 'none';
+}
+
+/* ---------------- Universal SVG Plot HUD (Zoom, Pan, SVG, 2x PNG, Lightbox) ---------------- */
+function attachSvgHud(containerId, exportBaseName, titleText = 'Plot Inspection') {
+  const wrap = document.getElementById(containerId);
+  if (!wrap) return;
+  const svg = wrap.querySelector('svg');
+  if (!svg) return;
+
+  const vbAttr = svg.getAttribute('viewBox');
+  if (!vbAttr) return;
+  const orig = vbAttr.split(/[\s,]+/).map(Number);
+  if (orig.length !== 4 || orig.some(Number.isNaN)) return;
+  let cur = [...orig];
+
+  const oldHud = wrap.querySelector('.plot-hud-bar');
+  if (oldHud) oldHud.remove();
+
+  const bar = document.createElement('div');
+  bar.className = 'plot-hud-bar no-print';
+  bar.innerHTML = `
+    <button type="button" class="plot-hud-btn" data-act="zin" title="Zoom in (or Shift+Scroll)">+</button>
+    <button type="button" class="plot-hud-btn" data-act="zout" title="Zoom out">&minus;</button>
+    <button type="button" class="plot-hud-btn" data-act="reset" title="Reset 1:1 view">1:1</button>
+    <button type="button" class="plot-hud-btn" data-act="svg" title="Download editable vector SVG">SVG</button>
+    <button type="button" class="plot-hud-btn" data-act="png" title="Download 2x Retina PNG">PNG</button>
+    <button type="button" class="plot-hud-btn" data-act="exp" title="Expand full-screen">⤢</button>
+  `;
+  wrap.appendChild(bar);
+
+  function applyVb() {
+    svg.setAttribute('viewBox', cur.map(v => v.toFixed(2)).join(' '));
+    wrap.classList.toggle('is-zoomed', cur[2] < orig[2] * 0.98);
+  }
+  function zoomFactor(f, cxFrac = 0.5, cyFrac = 0.5) {
+    const nw = Math.min(orig[2], Math.max(orig[2] / 8, cur[2] * f));
+    const nh = Math.min(orig[3], Math.max(orig[3] / 8, cur[3] * f));
+    cur[0] = cur[0] + (cur[2] - nw) * cxFrac;
+    cur[1] = cur[1] + (cur[3] - nh) * cyFrac;
+    cur[2] = nw; cur[3] = nh;
+    cur[0] = Math.max(orig[0], Math.min(orig[0] + orig[2] - cur[2], cur[0]));
+    cur[1] = Math.max(orig[1], Math.min(orig[1] + orig[3] - cur[3], cur[1]));
+    applyVb();
+  }
+
+  bar.addEventListener('click', e => {
+    const btn = e.target.closest('.plot-hud-btn');
+    if (!btn) return;
+    const act = btn.getAttribute('data-act');
+    if (act === 'zin') zoomFactor(0.78);
+    else if (act === 'zout') zoomFactor(1.28);
+    else if (act === 'reset') { cur = [...orig]; applyVb(); }
+    else if (act === 'svg') downloadContainerSVG(containerId, exportBaseName + '.svg');
+    else if (act === 'png') downloadContainerPNG(containerId, exportBaseName + '.png');
+    else if (act === 'exp') openPlotLightbox(containerId, titleText);
+  });
+
+  svg.addEventListener('wheel', e => {
+    if (!e.shiftKey) return;
+    e.preventDefault();
+    const r = svg.getBoundingClientRect();
+    const fx = r.width ? (e.clientX - r.left) / r.width : 0.5;
+    const fy = r.height ? (e.clientY - r.top) / r.height : 0.5;
+    zoomFactor(e.deltaY < 0 ? 0.84 : 1.19, fx, fy);
+  }, { passive: false });
+
+  svg.addEventListener('dblclick', () => { cur = [...orig]; applyVb(); });
+
+  let dragging = false, sx = 0, sy = 0, svx = 0, svy = 0;
+  svg.addEventListener('mousedown', e => {
+    if (cur[2] >= orig[2] * 0.99 || e.button !== 0) return;
+    dragging = true; sx = e.clientX; sy = e.clientY; svx = cur[0]; svy = cur[1];
+    wrap.classList.add('is-panning');
+  });
+  window.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    const r = svg.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const dx = ((e.clientX - sx) / r.width) * cur[2];
+    const dy = ((e.clientY - sy) / r.height) * cur[3];
+    cur[0] = Math.max(orig[0], Math.min(orig[0] + orig[2] - cur[2], svx - dx));
+    cur[1] = Math.max(orig[1], Math.min(orig[1] + orig[3] - cur[3], svy - dy));
+    applyVb();
+  });
+  window.addEventListener('mouseup', () => {
+    if (dragging) { dragging = false; wrap.classList.remove('is-panning'); }
+  });
+}
+
+function downloadContainerSVG(containerId, filename) {
+  const wrap = document.getElementById(containerId);
+  const svg = wrap ? wrap.querySelector('svg') : null;
+  if (!svg) return;
+  const clone = svg.cloneNode(true);
+  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  const xml = '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(clone);
+  downloadBlob(xml, filename, 'image/svg+xml;charset=utf-8');
+}
+
+function downloadContainerPNG(containerId, filename) {
+  const wrap = document.getElementById(containerId);
+  const svg = wrap ? wrap.querySelector('svg') : null;
+  if (!svg) return;
+  const vb = (svg.getAttribute('viewBox') || '0 0 800 400').split(/[\s,]+/).map(Number);
+  const w = vb[2] || 800, h = vb[3] || 400;
+  const clone = svg.cloneNode(true);
+  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  clone.setAttribute('width', w * 2);
+  clone.setAttribute('height', h * 2);
+  const xml = new XMLSerializer().serializeToString(clone);
+  const img = new Image();
+  const url = URL.createObjectURL(new Blob([xml], { type: 'image/svg+xml;charset=utf-8' }));
+  img.onload = () => {
+    const c = document.createElement('canvas');
+    c.width = w * 2; c.height = h * 2;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    c.toBlob(b => {
+      if (!b) return;
+      const u2 = URL.createObjectURL(b);
+      const a = document.createElement('a');
+      a.href = u2; a.download = filename; a.click();
+      setTimeout(() => URL.revokeObjectURL(u2), 250);
+    }, 'image/png');
+  };
+  img.src = url;
+}
+
+function downloadCanvasPNG(canvasId, filename) {
+  const c = document.getElementById(canvasId);
+  if (!c) return;
+  c.toBlob(b => {
+    if (!b) return;
+    const u = URL.createObjectURL(b);
+    const a = document.createElement('a');
+    a.href = u; a.download = filename; a.click();
+    setTimeout(() => URL.revokeObjectURL(u), 250);
+  }, 'image/png');
+}
+
+function openPlotLightbox(containerId, titleText) {
+  const wrap = document.getElementById(containerId);
+  const svg = wrap ? wrap.querySelector('svg') : null;
+  if (!svg) return;
+  document.getElementById('lightbox-title').textContent = titleText || 'Plot Inspection';
+  const dst = document.getElementById('lightbox-content');
+  dst.innerHTML = '';
+  const clone = svg.cloneNode(true);
+  clone.style.width = '100%';
+  clone.style.height = 'auto';
+  dst.appendChild(clone);
+  document.getElementById('plot-lightbox').classList.add('open');
+}
+function closePlotLightbox() {
+  document.getElementById('plot-lightbox').classList.remove('open');
+}
+
+/* ---------------- KaTeX Term Popover & Guide Drawer ---------------- */
+function initTermPopovers() {
+  const pop = document.getElementById('term-popover');
+  let hideTimer = null;
+
+  document.addEventListener('mouseover', e => {
+    const t = e.target.closest('[data-term]');
+    if (!t) return;
+    const key = t.getAttribute('data-term');
+    const info = (D.glossary && D.glossary[key]) ? D.glossary[key] : null;
+    if (!info) return;
+    clearTimeout(hideTimer);
+    document.getElementById('pop-cat').textContent = info.cat || '';
+    document.getElementById('pop-title').textContent = info.title || '';
+    document.getElementById('pop-desc').textContent = info.desc || '';
+    const mEl = document.getElementById('pop-math');
+    if (info.latex) {
+      mEl.style.display = 'block';
+      if (window.katex) {
+        try { window.katex.render(info.latex, mEl, { displayMode: true, throwOnError: false }); }
+        catch (err) { mEl.textContent = info.latex; }
+      } else {
+        mEl.textContent = info.latex;
+      }
+    } else {
+      mEl.style.display = 'none';
+    }
+    document.getElementById('pop-thresh').textContent = info.thresh || '';
+    const cEl = document.getElementById('pop-cite');
+    if (info.cite && info.cite.length === 2) {
+      cEl.innerHTML = `<span>Reference</span><a href="${escAttr(info.cite[1])}" target="_blank" rel="noopener">${esc(info.cite[0])} &nearr;</a>`;
+    } else {
+      cEl.innerHTML = '';
+    }
+    pop.classList.add('visible');
+    const r = t.getBoundingClientRect();
+    const pr = pop.getBoundingClientRect();
+    let left = r.left;
+    let top = r.bottom + 8;
+    if (left + pr.width > window.innerWidth - 12) left = window.innerWidth - pr.width - 12;
+    if (top + pr.height > window.innerHeight - 12) top = Math.max(10, r.top - pr.height - 8);
+    pop.style.left = Math.max(10, left) + 'px';
+    pop.style.top = top + 'px';
+  });
+
+  document.addEventListener('mouseout', e => {
+    if (e.target.closest('[data-term]') || e.target.closest('#term-popover')) {
+      hideTimer = setTimeout(() => pop.classList.remove('visible'), 180);
+    }
+  });
+  pop.addEventListener('mouseenter', () => clearTimeout(hideTimer));
+  pop.addEventListener('mouseleave', () => pop.classList.remove('visible'));
+}
+
+function openGuideDrawer(key) {
+  const g = (D.guides && D.guides[key]) ? D.guides[key] : null;
+  if (!g) return;
+  document.getElementById('drawer-title').textContent = g.title;
+  document.getElementById('drawer-body').innerHTML = g.body;
+  document.getElementById('drawer-backdrop').classList.add('open');
+  document.getElementById('guide-drawer').classList.add('open');
+}
+function closeGuideDrawer() {
+  document.getElementById('drawer-backdrop').classList.remove('open');
+  document.getElementById('guide-drawer').classList.remove('open');
+}
+
+/* ---------------- Omni-Search (Cmd+K / /) ---------------- */
+let currentSuggestions = [];
+let activeSugIdx = -1;
+
+function updateSearchSuggestions(raw) {
+  const menu = document.getElementById('suggest-menu');
+  const q = (raw || '').trim().toLowerCase();
+  const items = [];
+
+  if (!q) {
+    items.push(
+      { label: 'sctN (BPS_RS26365) — #1 T3SS Virulence ATPase (Dscore 1.18, 23 3D poses)', cat: '3D Target', act: () => jumpToGene('BPS_RS26365', 'Ceftazidime') },
+      { label: 'penA (BPS_RS23870) — Class-A Beta-Lactamase (3W4P / 9JSE + T147A)', cat: 'AMR & PDB', act: () => jumpToGene('BPS_RS23870', 'Avibactam') },
+      { label: 'Ceftazidime — First-line intensive-phase cephalosporin (2D RDKit + FDA)', cat: 'Clinical Drug', act: () => openDrugFromSearch('Ceftazidime') },
+      { label: 'Equation F16 — Bacterial vs. Human Mitochondrial ATP5F1B Selectivity', cat: 'KaTeX Formula', act: () => openFormulaFromSearch('F16') },
+      { label: 'Sample & Gene 2D UMAP Atlases (212 RNA-seq runs · 12 Clusters)', cat: 'Manifold', act: () => switchTab('tab-atlases') }
+    );
+  } else {
+    // 1. Equations F1..F18
+    ((D.formulas) || []).forEach(f => {
+      if (f.id.toLowerCase() === q || f.title.toLowerCase().includes(q)) {
+        items.push({ label: `${f.id}: ${f.title}`, cat: 'KaTeX Formula', act: () => openFormulaFromSearch(f.id) });
+      }
+    });
+    // 2. Drugs / MedChem
+    ((D.clinical && D.clinical.medchem) || []).forEach(m => {
+      if (`${m.compound} ${m.chembl_id || ''} ${m.category || ''}`.toLowerCase().includes(q) && items.length < 12) {
+        items.push({ label: `${m.compound} (CNS MPO ${num(m.CNS_MPO,2)}, MW ${num(m.MW,1)})`, cat: '2D Drug', act: () => openDrugFromSearch(m.compound) });
+      }
+    });
+    // 3. PDB structures
+    ((D.selectivity && D.selectivity.pdb_all) || []).forEach(p => {
+      if (p.pdb_id && p.pdb_id.toLowerCase() === q) {
+        items.push({ label: `PDB ${p.pdb_id} · ${p.Symbol || p.Gene} (${p.resolution_A || '—'} Å, ${p.bound_ligands || 'apo'})`, cat: 'RCSB PDB', act: () => loadPdbInExplorer(p.Gene, p.pdb_id) });
+      }
+    });
+    // 4. ClinicalTrials & BioProjects & HDT
+    ((D.clinical && D.clinical.trials) || []).forEach(t => {
+      if (`${t.nct_id} ${t.brief_title}`.toLowerCase().includes(q) && items.length < 14) {
+        items.push({ label: `${t.nct_id}: ${t.brief_title.slice(0, 68)}`, cat: 'ClinicalTrial', act: () => { switchTab('tab-clinical'); switchSub('clin-sub','clin-trials',document.getElementById('seg-clin-trials')); } });
+      }
+    });
+    ((D.host && D.host.hdt_targets) || []).forEach(h => {
+      if (`${h.human_symbol} ${h.mouse_symbol} ${h.known_hdt_drugs || ''}`.toLowerCase().includes(q) && items.length < 15) {
+        items.push({ label: `Host HDT: ${h.human_symbol} (${h.known_hdt_drugs || h.functional_role})`, cat: 'Host HDT', act: () => { switchTab('tab-clinical'); switchSub('clin-sub','clin-host',document.getElementById('seg-clin-host')); } });
+      }
+    });
+    // 5. K96243 Genes (exact symbol/locus/legacy first, then substring)
+    const exact = GENE_MAP.get(q.toUpperCase());
+    if (exact) {
+      items.unshift({
+        label: `${exact.Symbol || exact.Gene} (${exact.Gene}${exact.Legacy ? ' · '+exact.Legacy : ''}) — ${exact.Product || ''} [Priority ${num(exact.Target_Priority,1)}]`,
+        cat: exact.Target_Tier ? `${exact.Target_Tier} Gene` : 'K96243 Gene',
+        act: () => jumpToGene(exact.Gene)
+      });
+    }
+    for (let i = 0; i < GENES.length && items.length < 14; i++) {
+      const g = GENES[i];
+      if (exact && g.Gene === exact.Gene) continue;
+      const hay = `${g.Gene} ${g.Legacy||''} ${g.Symbol||''} ${g.Product||''} ${g.UniProt||''} ${g.PDB||''} ${g.EC_Number||''}`.toLowerCase();
+      if (hay.includes(q)) {
+        items.push({
+          label: `${g.Symbol || g.Gene} (${g.Gene}${g.Legacy ? ' · '+g.Legacy : ''}) — ${(g.Product || '').slice(0, 58)}`,
+          cat: g.Target_Tier ? `${g.Target_Tier} (${num(g.Target_Priority,1)})` : 'Gene',
+          act: () => jumpToGene(g.Gene)
+        });
+      }
+    }
+  }
+
+  currentSuggestions = items.slice(0, 12);
+  activeSugIdx = currentSuggestions.length ? 0 : -1;
+  if (!currentSuggestions.length) {
+    menu.classList.remove('open');
+    return;
+  }
+  menu.innerHTML = currentSuggestions.map((it, idx) =>
+    `<div class="sug-row${idx===0?' active':''}" role="option" onmousedown="execSuggestion(${idx})">
+      <span>${esc(it.label)}</span>
+      <span class="sug-cat">${esc(it.cat)}</span>
+    </div>`
+  ).join('');
+  menu.classList.add('open');
+}
+
+function execSuggestion(idx) {
+  const it = currentSuggestions[idx];
+  document.getElementById('suggest-menu').classList.remove('open');
+  if (it && it.act) it.act();
+}
+
+function handleSearchKey(e) {
+  const menu = document.getElementById('suggest-menu');
+  if (e.key === 'Escape') { menu.classList.remove('open'); e.target.blur(); return; }
+  if (!currentSuggestions.length) return;
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    activeSugIdx = (activeSugIdx + 1) % currentSuggestions.length;
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    activeSugIdx = (activeSugIdx - 1 + currentSuggestions.length) % currentSuggestions.length;
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    execSuggestion(Math.max(0, activeSugIdx));
+    return;
+  } else {
+    return;
+  }
+  Array.from(menu.children).forEach((el, i) => el.classList.toggle('active', i === activeSugIdx));
+}
+
+function openDrugFromSearch(cmpdName) {
+  switchTab('tab-clinical');
+  switchSub('clin-sub', 'clin-drugs', document.getElementById('seg-clin-drugs'));
+  selectClinicalDrug(cmpdName);
+}
+function openFormulaFromSearch(eqId) {
+  switchTab('tab-docs');
+  switchSub('doc-sub', 'doc-eq', document.getElementById('seg-doc-eq'));
+  renderFormulaGallery();
+  setTimeout(() => {
+    const el = document.getElementById('fcard-' + eqId);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, 60);
+}
+function loadPdbInExplorer(geneId, pdbId) {
+  jumpToGene(geneId);
+  setTimeout(() => {
+    const sel = document.getElementById('mol3d-struct-sel');
+    if (sel) {
+      for (const opt of sel.options) {
+        if (opt.value.includes(pdbId)) { sel.value = opt.value; onChange3DStructure(); break; }
+      }
+    }
+  }, 120);
+}
+
+/* ---------------- Offline 3D Chunk Loader & 3Dmol.js Docked-Pose Engine ---------------- */
+const pendingStructLoads = {};
+function loadBundledStructChunk(key) {
+  if (window.BPS_STRUCT3D_CACHE && window.BPS_STRUCT3D_CACHE[key]) {
+    return Promise.resolve(window.BPS_STRUCT3D_CACHE[key]);
+  }
+  if (pendingStructLoads[key]) return pendingStructLoads[key];
+  pendingStructLoads[key] = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = `struct3d/${encodeURIComponent(key)}.js`;
+    s.onload = () => {
+      delete pendingStructLoads[key];
+      if (window.BPS_STRUCT3D_CACHE && window.BPS_STRUCT3D_CACHE[key]) resolve(window.BPS_STRUCT3D_CACHE[key]);
+      else reject(new Error('Chunk loaded without key ' + key));
+    };
+    s.onerror = () => { delete pendingStructLoads[key]; reject(new Error('Failed to load struct3d/' + key + '.js')); };
+    document.head.appendChild(s);
+  });
+  return pendingStructLoads[key];
+}
+
+function populate3DControlsForGene(g, det, preferredLigand = null) {
+  const sSel = document.getElementById('mol3d-struct-sel');
+  const pSel = document.getElementById('mol3d-pose-sel');
+  if (!sSel || !pSel) return;
+
+  const mf = D.struct3d_manifest || {};
+  const g2k = mf.gene_to_key || {};
+  const p2k = mf.pdb_to_key || {};
+  const opts = [];
+
+  if (g2k[g.Gene]) {
+    const bKey = g2k[g.Gene];
+    opts.push({ val: `bundled:${bKey}`, lbl: `Offline Bundled 3D: ${bKey}` });
+  }
+  if (det.pdb_structures && det.pdb_structures.length) {
+    det.pdb_structures.forEach(p => {
+      if (p2k[p.pdb_id] && `bundled:${p2k[p.pdb_id]}` !== (opts[0] && opts[0].val)) {
+        opts.push({ val: `bundled:${p2k[p.pdb_id]}`, lbl: `Offline Co-Crystal PDB: ${p.pdb_id} (${p.bound_ligands || 'apo'})` });
+      } else if (!p2k[p.pdb_id]) {
+        opts.push({ val: `rcsb:${p.pdb_id}`, lbl: `RCSB PDB: ${p.pdb_id} (${p.resolution_A || '—'} Å${p.bound_ligands ? ' · '+p.bound_ligands : ''})` });
+      }
+    });
+  } else if (g.PDB) {
+    g.PDB.split(';').map(x => x.trim()).filter(Boolean).slice(0, 5).forEach(pid => {
+      if (p2k[pid]) opts.push({ val: `bundled:${p2k[pid]}`, lbl: `Offline PDB: ${pid}` });
+      else opts.push({ val: `rcsb:${pid}`, lbl: `RCSB PDB: ${pid}` });
+    });
+  }
+  if (g.UniProt && g.UniProt !== 'Q63P43') {
+    const up = g.UniProt.split(';')[0].trim();
+    if (!opts.some(o => o.lbl.includes(up))) {
+      opts.push({ val: `afdb:${up}`, lbl: `AlphaFold DB: AF-${up}-F1` });
+    }
+  }
+  opts.push({ val: `bundled:ATP5F1B_human`, lbl: `Human Counter-Screen: ATP5F1B (P06576)` });
+
+  sSel.innerHTML = opts.map(o => `<option value="${escAttr(o.val)}">${esc(o.lbl)}</option>`).join('');
+  sSel.dataset.prefLig = preferredLigand || '';
+  onChange3DStructure();
+}
+
+function onChange3DStructure() {
+  const sSel = document.getElementById('mol3d-struct-sel');
+  const pSel = document.getElementById('mol3d-pose-sel');
+  const hud = document.getElementById('mol3d-hud');
+  const canvasEl = document.getElementById('mol3d-canvas');
+  if (!sSel || !canvasEl) return;
+
+  if (currentGene && currentGene.UniProt === 'Q63P43' && (!sSel.value || sSel.value.startsWith('afdb:'))) {
+    active3dPayload = null;
+    canvasEl.innerHTML = '<div style="padding:26px;color:#cbd5e1;font-size:0.82rem;line-height:1.6;"><strong>Q63P43 (tssM, 1,302 aa)</strong> exceeds the 1,280-residue bacterial TrEMBL length cutoff in AlphaFold DB v6. Inspect its InterPro domain architecture in the dual biological track above or switch to Human Counter-Screen / another locus.</div>';
+    hud.textContent = 'tssM (Q63P43 · 1,302 aa)';
+    return;
+  }
+
+  const val = sSel.value || '';
+  const prefLig = sSel.dataset.prefLig || '';
+  sSel.dataset.prefLig = '';
+
+  if (val.startsWith('bundled:')) {
+    const key = val.slice(8);
+    hud.textContent = `Loading offline 3D coordinates (${key})...`;
+    loadBundledStructChunk(key).then(payload => {
+      active3dPayload = payload;
+      const poseNames = Object.keys(payload.poses || {});
+      if (poseNames.length) {
+        pSel.style.display = '';
+        pSel.innerHTML = `<option value="NONE">Receptor Only (No Docked Ligand)</option>` +
+          poseNames.map(cn => {
+            const po = payload.poses[cn];
+            const tag = po.ddg_human !== null && po.ddg_human !== undefined
+              ? `ΔΔG ${po.ddg_human >= 0 ? '+' : ''}${po.ddg_human.toFixed(1)}`
+              : `Glide ${po.dock.toFixed(2)}`;
+            return `<option value="${escAttr(cn)}">Pose: ${esc(cn)} (${tag})</option>`;
+          }).join('');
+        pSel.value = (prefLig && payload.poses[prefLig]) ? prefLig : poseNames[0];
+      } else {
+        pSel.innerHTML = '<option value="NONE">Co-Crystal / Apo Receptor</option>';
+        pSel.style.display = 'none';
+      }
+      refresh3DScene();
+      if (show2dContactMap) draw2DContactCanvas();
+    }).catch(err => {
+      hud.textContent = err.message;
+    });
+  } else if (val.startsWith('rcsb:')) {
+    const pdbId = val.slice(5);
+    pSel.style.display = 'none';
+    hud.textContent = `Fetching RCSB PDB ${pdbId}...`;
+    fetch(`https://files.rcsb.org/download/${pdbId}.pdb`).then(r => {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.text();
+    }).then(pdbTxt => {
+      active3dPayload = { key: pdbId, symbol: currentGene.Symbol || pdbId, accession: pdbId, source: 'pdb', pocket: `RCSB ${pdbId}`, pdb: pdbTxt, ca: parseCaFromPdb(pdbTxt), poses: {} };
+      refresh3DScene();
+      if (show2dContactMap) draw2DContactCanvas();
+    }).catch(() => {
+      hud.textContent = `Offline / RCSB ${pdbId} unreachable`;
+    });
+  } else if (val.startsWith('afdb:')) {
+    const up = val.slice(5);
+    pSel.style.display = 'none';
+    hud.textContent = `Fetching AlphaFold AF-${up}-F1...`;
+    fetch(`https://alphafold.ebi.ac.uk/files/AF-${up}-F1-model_v6.pdb`)
+      .then(r => r.ok ? r.text() : fetch(`https://alphafold.ebi.ac.uk/files/AF-${up}-F1-model_v4.pdb`).then(r2 => r2.ok ? r2.text() : Promise.reject()))
+      .then(pdbTxt => {
+        active3dPayload = { key: up, symbol: currentGene.Symbol || up, accession: up, source: 'alphafold', pocket: `AlphaFold ${up}`, pdb: pdbTxt, ca: parseCaFromPdb(pdbTxt), poses: {} };
+        refresh3DScene();
+        if (show2dContactMap) draw2DContactCanvas();
+      }).catch(() => {
+        // Fallback through AlphaFold prediction metadata API
+        fetch(`https://alphafold.ebi.ac.uk/api/prediction/${up}`).then(r => r.json()).then(arr => {
+          if (arr && arr[0] && arr[0].pdbUrl) return fetch(arr[0].pdbUrl).then(r3 => r3.text());
+          throw new Error('No AFDB model');
+        }).then(pdbTxt => {
+          active3dPayload = { key: up, symbol: currentGene.Symbol || up, accession: up, source: 'alphafold', pocket: `AlphaFold ${up}`, pdb: pdbTxt, ca: parseCaFromPdb(pdbTxt), poses: {} };
+          refresh3DScene();
+        }).catch(() => {
+          hud.textContent = `No AlphaFold structure available for ${up}`;
+        });
+      });
+  }
+}
+
+function parseCaFromPdb(txt) {
+  const out = [];
+  const seen = new Set();
+  const lines = (txt || '').split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const ln = lines[i];
+    if (!ln.startsWith('ATOM  ') || ln.slice(12, 16).trim() !== 'CA') continue;
+    const rn = parseInt(ln.slice(22, 26).trim(), 10);
+    if (Number.isNaN(rn) || seen.has(rn)) continue;
+    seen.add(rn);
+    out.push([rn, ln.slice(17, 20).trim(), parseFloat(ln.slice(30, 38)), parseFloat(ln.slice(38, 46)), parseFloat(ln.slice(46, 54)), parseFloat(ln.slice(60, 66)) || 80]);
+  }
+  return out;
+}
+
+function ensureViewer3D() {
+  const el = document.getElementById('mol3d-canvas');
+  if (!el || typeof $3Dmol === 'undefined') return null;
+  if (!viewer3d) {
+    el.innerHTML = '';
+    viewer3d = $3Dmol.createViewer(el, { backgroundColor: '#111315', antialias: true });
+  }
+  return viewer3d;
+}
+
+function refresh3DScene() {
+  const v = ensureViewer3D();
+  const hud = document.getElementById('mol3d-hud');
+  if (!v || !active3dPayload) return;
+
+  v.clear();
+  v.removeAllShapes();
+  v.removeAllSurfaces();
+  v.removeAllLabels();
+
+  const p = active3dPayload;
+  const recModel = v.addModel(p.pdb, 'pdb');
+  const colMode = document.getElementById('mol3d-color').value;
+  const det = (D.details && currentGene && D.details[currentGene.Gene]) ? D.details[currentGene.Gene] : {};
+  const domains = det.interpro || [];
+  const domColors = ['#0ea5e9', '#10b981', '#f59e0b', '#a855f7', '#ec4899', '#14b8a6'];
+
+  if (colMode === 'plddt') {
+    recModel.setStyle({ hetflag: false }, {
+      cartoon: {
+        colorfunc: a => a.b >= 90 ? '#0053d6' : (a.b >= 70 ? '#65cbf3' : (a.b >= 50 ? '#ffdb13' : '#ff7d45'))
+      }
+    });
+  } else if (colMode === 'domain' && domains.length) {
+    recModel.setStyle({ hetflag: false }, { cartoon: { color: '#475569' } });
+    domains.slice(0, 6).forEach((d, idx) => {
+      if (d.start_pos && d.end_pos) {
+        const range = [];
+        for (let r = d.start_pos; r <= d.end_pos; r++) range.push(r);
+        recModel.setStyle({ hetflag: false, resi: range }, { cartoon: { color: domColors[idx % domColors.length] } });
+      }
+    });
+  } else if (colMode === 'pocket') {
+    recModel.setStyle({ hetflag: false }, { cartoon: { color: '#334155', opacity: 0.82 } });
+  } else {
+    recModel.setStyle({ hetflag: false }, { cartoon: { color: 'spectrum' } });
+  }
+
+  // Style any native PDB co-crystal HETATM ligands
+  recModel.setStyle({ hetflag: true }, { stick: { radius: 0.22, colorscheme: 'greenCarbon' } });
+
+  const poseKey = document.getElementById('mol3d-pose-sel').value;
+  const pose = (p.poses && poseKey && poseKey !== 'NONE') ? p.poses[poseKey] : null;
+  let pocketResNums = [];
+  if (pose && pose.contacts && pose.contacts.length) {
+    pocketResNums = pose.contacts;
+  } else if (det.sitemap && det.sitemap[0] && det.sitemap[0].Pocket_Residues) {
+    pocketResNums = (det.sitemap[0].Pocket_Residues.match(/\d+/g) || []).map(Number);
+  }
+
+  if (pocketResNums.length && (show3dContacts || colMode === 'pocket')) {
+    recModel.addStyle({ hetflag: false, resi: pocketResNums }, {
+      stick: { radius: 0.13, colorscheme: 'orangeCarbon' }
+    });
+  }
+
+  if (pose && pose.sdf) {
+    const ligModel = v.addModel(pose.sdf, 'sdf');
+    ligModel.setStyle({}, {
+      stick: { radius: 0.25, colorscheme: 'greenCarbon' },
+      sphere: { scale: 0.26, colorscheme: 'greenCarbon' }
+    });
+    if (show3dContacts && pose.hbonds && pose.hbonds.length) {
+      pose.hbonds.forEach(hb => {
+        v.addCylinder({
+          start: { x: hb[0], y: hb[1], z: hb[2] },
+          end: { x: hb[3], y: hb[4], z: hb[5] },
+          radius: 0.06,
+          color: '#ef4444',
+          dashed: true,
+          fromCap: 1,
+          toCap: 1
+        });
+        v.addLabel(`${hb[6]} (${hb[7]}Å)`, {
+          position: { x: hb[3], y: hb[4], z: hb[5] },
+          fontSize: 10,
+          fontColor: '#fde68a',
+          backgroundColor: 'rgba(17,19,21,0.75)',
+          borderThickness: 0
+        });
+      });
+    }
+  }
+
+  if (show3dSurface) {
+    const surfSel = pocketResNums.length ? { hetflag: false, resi: pocketResNums } : { hetflag: false };
+    v.addSurface($3Dmol.SurfaceType.VDW, { opacity: 0.58, color: '#38bdf8' }, surfSel);
+  }
+
+  if (pose) {
+    v.zoomTo({ model: 1 }, 350);
+    const mmTxt = pose.mmgbsa !== null ? ` · MM-GBSA ${pose.mmgbsa} kcal/mol` : '';
+    const ddgTxt = (pose.ddg_human !== null && pose.ddg_human !== undefined) ? ` · ΔΔG vs ATP5F1B ${pose.ddg_human >= 0 ? '+' : ''}${pose.ddg_human} kcal/mol` : '';
+    hud.textContent = `${p.symbol} (${p.accession}) + ${poseKey} · Glide ${pose.dock}${mmTxt}${ddgTxt}`;
+  } else {
+    v.zoomTo({}, 300);
+    hud.textContent = `${p.symbol} (${p.accession}) · ${p.pocket || p.source} · ${(p.ca || []).length} aa`;
+  }
+  v.spin(spin3dActive ? 'y' : false);
+  v.render();
+}
+
+function zoomToPocket3D() {
+  if (!viewer3d || !active3dPayload) return;
+  const poseKey = document.getElementById('mol3d-pose-sel').value;
+  if (active3dPayload.poses && active3dPayload.poses[poseKey]) {
+    viewer3d.zoomTo({ model: 1 }, 400);
+  } else if (active3dPayload.center) {
+    const [x, y, z] = active3dPayload.center;
+    viewer3d.zoomTo({ within: { distance: 10, sel: { x, y, z } } }, 400);
+  } else {
+    viewer3d.zoomTo({ hetflag: true }, 400);
+  }
+  viewer3d.render();
+}
+function resetFull3D() {
+  if (!viewer3d) return;
+  viewer3d.zoomTo({}, 350);
+  viewer3d.render();
+}
+function toggleContacts3D() {
+  show3dContacts = !show3dContacts;
+  document.getElementById('btn-3d-contacts').classList.toggle('active-vp', show3dContacts);
+  refresh3DScene();
+}
+function toggleSurface3D() {
+  show3dSurface = !show3dSurface;
+  document.getElementById('btn-3d-surf').classList.toggle('active-vp', show3dSurface);
+  refresh3DScene();
+}
+function toggleSpin3D() {
+  spin3dActive = !spin3dActive;
+  document.getElementById('btn-3d-spin').classList.toggle('active-vp', spin3dActive);
+  if (viewer3d) viewer3d.spin(spin3dActive ? 'y' : false);
+}
+function toggleTheatre3D() {
+  const wb = document.getElementById('explorer-workbench');
+  wb.classList.toggle('theatre');
+  document.getElementById('btn-3d-expand').classList.toggle('active-vp', wb.classList.contains('theatre'));
+  setTimeout(() => { if (viewer3d) { viewer3d.resize(); viewer3d.render(); } }, 200);
+}
+function loadHumanCounterScreen3D() {
+  const sSel = document.getElementById('mol3d-struct-sel');
+  const curLig = document.getElementById('mol3d-pose-sel').value;
+  sSel.dataset.prefLig = (curLig && curLig !== 'NONE') ? curLig : 'Ceftazidime';
+  sSel.value = 'bundled:ATP5F1B_human';
+  onChange3DStructure();
+}
+function download3DPNG() {
+  if (!viewer3d) return;
+  const uri = viewer3d.pngURI();
+  const a = document.createElement('a');
+  a.href = uri;
+  a.download = `BPS_3D_${active3dPayload ? active3dPayload.symbol : 'structure'}.png`;
+  a.click();
+}
+function downloadActivePoseSDF() {
+  if (!active3dPayload) return;
+  const pk = document.getElementById('mol3d-pose-sel').value;
+  if (active3dPayload.poses && active3dPayload.poses[pk]) {
+    downloadBlob(active3dPayload.poses[pk].sdf, `${active3dPayload.symbol}_${pk}_GlideSP.sdf`, 'chemical/x-mdl-sdfile');
+  } else {
+    downloadBlob(active3dPayload.pdb, `${active3dPayload.symbol}_${active3dPayload.accession}.pdb`, 'chemical/x-pdb');
+  }
+}
+
+/* ---------------- 2D C-alpha Contact Matrix Overlay ---------------- */
+function toggleContactMap2D() {
+  show2dContactMap = !show2dContactMap;
+  document.getElementById('contact-hud').classList.toggle('open', show2dContactMap);
+  document.getElementById('btn-3d-2dmap').classList.toggle('active-vp', show2dContactMap);
+  if (show2dContactMap) draw2DContactCanvas();
+}
+function draw2DContactCanvas() {
+  const c = document.getElementById('contact-canvas');
+  if (!c || !active3dPayload || !active3dPayload.ca || !active3dPayload.ca.length) return;
+  const ca = active3dPayload.ca;
+  const n = ca.length;
+  document.getElementById('contact-max-lbl').textContent = `${n} aa`;
+  const ctx = c.getContext('2d');
+  const W = c.width, H = c.height;
+  const img = ctx.createImageData(W, H);
+  const data = img.data;
+  for (let py = 0; py < H; py++) {
+    const i = Math.min(n - 1, Math.floor((py / H) * n));
+    const xi = ca[i][2], yi = ca[i][3], zi = ca[i][4];
+    for (let px = 0; px < W; px++) {
+      const j = Math.min(n - 1, Math.floor((px / W) * n));
+      const dx = xi - ca[j][2], dy = yi - ca[j][3], dz = zi - ca[j][4];
+      const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      const off = (py * W + px) * 4;
+      if (dist <= 8.0) {
+        data[off] = 18; data[off + 1] = 191; data[off + 2] = 169; data[off + 3] = 255;
+      } else if (dist <= 16.0) {
+        const f = 1 - (dist - 8) / 8;
+        data[off] = Math.round(18 * f + 19 * (1 - f));
+        data[off + 1] = Math.round(130 * f + 45 * (1 - f));
+        data[off + 2] = Math.round(155 * f + 64 * (1 - f));
+        data[off + 3] = 255;
+      } else if (dist <= 24.0) {
+        data[off] = 22; data[off + 1] = 32; data[off + 2] = 44; data[off + 3] = 255;
+      } else {
+        data[off] = 15; data[off + 1] = 17; data[off + 2] = 21; data[off + 3] = 255;
+      }
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+function handleContactCanvasClick(e) {
+  if (!viewer3d || !active3dPayload || !active3dPayload.ca || !active3dPayload.ca.length) return;
+  const r = e.target.getBoundingClientRect();
+  const frac = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+  const idx = Math.min(active3dPayload.ca.length - 1, Math.floor(frac * active3dPayload.ca.length));
+  const resnum = active3dPayload.ca[idx][0];
+  viewer3d.zoomTo({ resi: resnum }, 350);
+  viewer3d.render();
+}
+"""
