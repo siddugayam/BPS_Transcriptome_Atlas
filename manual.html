@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>BPS Transcriptome Atlas (v1.4.0) — Technical Manual &amp; Mathematical Specification</title>
-<meta name="description" content="Comprehensive technical manual, KaTeX mathematical specification (Equations F1-F18), multi-modal denominators, and static REST JSON API v1 reference for BPS Transcriptome Atlas v1.4.0.">
+<title>BPS Transcriptome Atlas (v1.5.0) — Technical Manual &amp; Mathematical Specification</title>
+<meta name="description" content="Comprehensive technical manual, KaTeX mathematical specification (Equations F1-F18), multi-modal denominators, and static REST JSON API v1 reference for BPS Transcriptome Atlas v1.5.0.">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23111315'/%3E%3Ccircle cx='11.5' cy='16' r='5' fill='%23009f4d'/%3E%3Ccircle cx='20.5' cy='16' r='5' fill='%2300709b'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="vendor/katex/katex.min.css">
 <script src="vendor/katex/katex.min.js"></script>
@@ -323,7 +323,7 @@
   <div class="arch-navbar-inner">
     <a class="arch-brand" href="index.html">
       <span>BPS Transcriptome Atlas</span>
-      <span class="arch-brand-badge">v1.4.0 Manual</span>
+      <span class="arch-brand-badge">v1.5.0 Manual</span>
     </a>
     <nav class="arch-navlinks" aria-label="Manual navigation">
       <a href="index.html">&larr; Interactive Workbench</a>
@@ -339,7 +339,7 @@
 <main class="wiki-wrap">
   <article class="wiki-sheet">
     <div class="wiki-title-row">
-      <h1>BPS Transcriptome Atlas (v1.4.0): Technical &amp; Mathematical Manual</h1>
+      <h1>BPS Transcriptome Atlas (v1.5.0): Technical &amp; Mathematical Manual</h1>
       <button class="wiki-print-btn" onclick="window.print()">Print / Save PDF</button>
     </div>
 
@@ -359,7 +359,7 @@
       </ul>
     </aside>
 
-    <p>Authoritative technical manual and mathematical specification for the <strong>BPS Transcriptome Atlas (<code>v1.4.0</code>)</strong> web workbench, 86-table SQLite database, Schrödinger 3D selectivity counter-screen, scaffold-split ChEMBL QSAR/MMPA suite, and static <code>/api/v1/</code> JSON endpoints.</p>
+    <p>Authoritative technical manual and mathematical specification for the <strong>BPS Transcriptome Atlas (<code>v1.5.0</code>)</strong> web workbench, 86-table SQLite database, Schrödinger 3D selectivity counter-screen, scaffold-split ChEMBL QSAR/MMPA suite, and static <code>/api/v1/</code> JSON endpoints.</p>
 
     <nav class="arch-toc" aria-label="Table of contents">
       <div class="arch-toc-title">Contents</div>
@@ -375,9 +375,9 @@
 
     <section class="wiki-sec" id="overview">
   <h2><span>1. Overview, scope and reference denominators</span><a class="sec-anchor" href="#overview" title="Section permalink">#</a></h2>
-  <p><strong>BPS Transcriptome Atlas (<code>v1.4.0</code>)</strong> is a zero-server browser workbench, static REST/GMT web service, SQLite relational database (<code>database/bps_transcriptome.db</code>, <code>86</code> registered tables + <code>3</code> views + <code>FTS5</code> search), and reproducible Python/R build pipeline for <i>Burkholderia pseudomallei</i> strain <strong>K96243</strong> (<code>NC_006350.1</code> / <code>NC_006351.1</code>), the Gram-negative causative agent of melioidosis. Client-side batch gene triage, exact hypergeometric over-representation analysis (ORA), multi-gene expression heatmaps, and in-browser structured SQL queries execute locally in browser memory without transmitting user data to an external server.</p>
+  <p><strong>BPS Transcriptome Atlas (<code>v1.5.0</code>)</strong> is a zero-server browser workbench, static REST/GMT web service, SQLite relational database (<code>database/bps_transcriptome.db</code>, <code>88</code> registered tables + <code>3</code> views + <code>FTS5</code> search), and reproducible Python/R build pipeline for <i>Burkholderia pseudomallei</i> strain <strong>K96243</strong> (<code>NC_006350.1</code> / <code>NC_006351.1</code>), the Gram-negative causative agent of melioidosis. Client-side batch gene triage, exact hypergeometric over-representation analysis (ORA), multi-gene expression heatmaps, and in-browser structured SQL queries execute locally in browser memory without transmitting user data to an external server.</p>
 
-<h3 id="overview-denominators">1.1 Frozen v1.4.0 multi-modal denominators</h3>
+<h3 id="overview-denominators">1.1 Frozen v1.5.0 multi-modal denominators</h3>
 <table class="wikitable">
   <thead>
     <tr>
@@ -398,12 +398,12 @@
     <tr><td>3D structural proteome &amp; homologies</td><td>RCSB PDB + AlphaFold DB v6 PAE + InterPro-N + Foldseek</td><td><code>333</code> PDBs (<code>122</code> genes) &middot; <code>317</code> domains &middot; <code>853</code> Foldseek hits</td><td>Bundled offline coordinates &amp; docked poses in <code>site/struct3d/*.js</code></td></tr>
     <tr><td>3D druggability &amp; human counter-screen</td><td>Schr&ouml;dinger 2026-3 <code>SiteMap</code> + <code>Glide SP</code> + <code>Prime MM-GBSA</code></td><td><code>18</code> SiteMap pockets &middot; <code>92</code> Glide SP &middot; <code>115</code> MM-GBSA poses</td><td>Counter-screened vs. human mitochondrial <code>ATP5F1B</code> (<code>P06576</code>)</td></tr>
     <tr><td>Cheminformatics, QSAR &amp; activity cliffs</td><td>ChEMBL + RDKit Bemis-Murcko QSAR + <code>MMPA</code> / <code>SALI</code></td><td><code>847</code> bioactivities &middot; <code>183</code> QSAR compounds &middot; <code>673</code> SALI cliffs</td><td><code>40</code> model benchmarks + Tukey HSD (<code>&alpha; = 0.05</code>) + <code>262</code> MMPA pairs</td></tr>
-    <tr><td>Clinical regimens, CNS MPO &amp; host HDT</td><td>ClinicalTrials.gov + FDA/ChEMBL + Dual-RNA-seq + Open Targets</td><td><code>13</code> trials (<code>29,899</code> subj) &middot; <code>29</code> medchem &middot; <code>32</code> HDT &middot; <code>90</code> papers</td><td><code>PRJEB49023</code> infected mouse tissue (<code>35,506</code> host transcripts, <code>604</code> Reactome)</td></tr>
+    <tr><td>Clinical regimens, openFDA SPL, CNS MPO &amp; HDT</td><td>ClinicalTrials.gov v2 + openFDA + ChEMBL + Dual-RNA-seq + PubMed</td><td><code>23</code> trials &middot; <code>23</code> openFDA labels &middot; <code>29</code> medchem &middot; <code>32</code> HDT &middot; <code>268</code> papers</td><td><code>PRJEB49023</code> infected mouse tissue (<code>35,506</code> host transcripts, <code>604</code> Reactome) + <code>5,670</code> UniProt biochemistry profiles</td></tr>
   </tbody>
 </table>
 
 <div class="arch-svg-fig">
-  <svg viewBox="0 0 920 175" width="100%" role="img" aria-label="BPS Transcriptome Atlas v1.4.0 end-to-end architecture">
+  <svg viewBox="0 0 920 175" width="100%" role="img" aria-label="BPS Transcriptome Atlas v1.5.0 end-to-end architecture">
     <defs>
       <marker id="m-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
         <path d="M 0 1 L 10 5 L 0 9 z" fill="#00709b"/>
@@ -457,7 +457,7 @@
     <text x="788" y="114" font-size="11" fill="#334155">3Dmol + KaTeX + ORA</text>
     <text x="788" y="136" font-size="10.5" font-family="monospace" fill="#00709b">/api/v1/genes/*.json</text>
   </svg>
-  <div class="arch-svg-cap"><strong>Figure 1.</strong> Five-stage computational architecture of <strong>BPS Transcriptome Atlas (v1.4.0)</strong> connecting auto-stranded pathogen/dual RNA-seq quantification to systems network prioritization, 3D human off-target counter-screening, scaffold-split QSAR, and zero-server client-side analytics.</div>
+  <div class="arch-svg-cap"><strong>Figure 1.</strong> Five-stage computational architecture of <strong>BPS Transcriptome Atlas (v1.5.0)</strong> connecting auto-stranded pathogen/dual RNA-seq quantification to systems network prioritization, 3D human off-target counter-screening, scaffold-split QSAR, and zero-server client-side analytics.</div>
 </div>
 
 <div class="arch-box arch-warning">
@@ -606,9 +606,9 @@ python3 -m http.server 8080 --directory site</code></pre>
     <span><strong>Equation F5.</strong> Spearman Rank Co-Expression &amp; TF Regulatory Network Wiring</span>
     <span class="eq-spec-cat">Network Biology</span>
   </div>
-  <div class="arch-math" data-latex="\rho(g_a, g_b) = 1 - \frac{6 \sum_{s \in \mathcal{S}_{AB}} d_{s}^2}{n(n^2 - 1)}, \qquad |\rho| \ge 0.85 \implies (g_a, g_b) \in E_{\text{coexpr}}">$$\rho(g_a, g_b) = 1 - \frac{6 \sum_{s \in \mathcal{S}_{AB}} d_{s}^2}{n(n^2 - 1)}, \qquad |\rho| \ge 0.85 \implies (g_a, g_b) \in E_{\text{coexpr}}$$</div>
-  <p>Constructs the 13,813-edge co-expression backbone across n = 201 Tier A/B samples (top 2,000 HVGs), complemented by 15,963 transcription-factor regulatory edges (|r| &gt;= 0.75, p &lt; 0.001) and 2,052 STRING (taxon 272560) physical/functional PPI edges.</p>
-  <ul class="eq-spec-vars"><li><span class='inline-katex' data-latex='\mathcal{S}_{AB}'>\mathcal{S}_{AB}</span> &mdash; 201 QC Tier A and Tier B runs (&gt;= 20% bacterial gene assignment)</li><li><span class='inline-katex' data-latex='d_s'>d_s</span> &mdash; Rank difference of batch-corrected VST expression in sample s</li><li><span class='inline-katex' data-latex='C_D(g)'>C_D(g)</span> &mdash; Normalized degree centrality identifying core adaptive hub bottlenecks</li></ul>
+  <div class="arch-math" data-latex="\rho(g_a, g_b) = \frac{\sum_{s \in \mathcal{S}_{AB}} (R_{a,s} - \bar{R}_a)(R_{b,s} - \bar{R}_b)}{\sqrt{\sum_{s \in \mathcal{S}_{AB}} (R_{a,s} - \bar{R}_a)^2 \sum_{s \in \mathcal{S}_{AB}} (R_{b,s} - \bar{R}_b)^2}}, \qquad |\rho| \ge 0.85 \implies (g_a, g_b) \in E_{\text{coexpr}}">$$\rho(g_a, g_b) = \frac{\sum_{s \in \mathcal{S}_{AB}} (R_{a,s} - \bar{R}_a)(R_{b,s} - \bar{R}_b)}{\sqrt{\sum_{s \in \mathcal{S}_{AB}} (R_{a,s} - \bar{R}_a)^2 \sum_{s \in \mathcal{S}_{AB}} (R_{b,s} - \bar{R}_b)^2}}, \qquad |\rho| \ge 0.85 \implies (g_a, g_b) \in E_{\text{coexpr}}$$</div>
+  <p>Constructs the 13,813-edge co-expression backbone via tie-adjusted average-rank correlation across n = 201 Tier A/B samples (top 2,000 HVGs), complemented by 15,963 transcription-factor regulatory edges (|r| &gt;= 0.75, p &lt; 0.001) and 2,052 STRING (taxon 272560) physical/functional PPI edges.</p>
+  <ul class="eq-spec-vars"><li><span class='inline-katex' data-latex='\mathcal{S}_{AB}'>\mathcal{S}_{AB}</span> &mdash; 201 QC Tier A and Tier B runs (&gt;= 20% bacterial gene assignment)</li><li><span class='inline-katex' data-latex='R_{a,s}'>R_{a,s}</span> &mdash; Tie-adjusted average rank of batch-corrected VST expression for gene a in sample s</li><li><span class='inline-katex' data-latex='C_D(g)'>C_D(g)</span> &mdash; Normalized degree centrality identifying core adaptive hub bottlenecks</li></ul>
   <div class="eq-spec-cite">Primary reference: <a href="https://pubmed.ncbi.nlm.nih.gov/19114008/" target="_blank" rel="noopener">Langfelder &amp; Horvath, BMC Bioinformatics 2008</a></div>
 </div>
 <div class="eq-spec-block" id="eq-F6">
@@ -626,7 +626,7 @@ python3 -m http.server 8080 --directory site</code></pre>
     <span><strong>Equation F7.</strong> Rank-Permutation GSEA, Single-Sample ssGSEA &amp; 6 Adaptive-State Axes</span>
     <span class="eq-spec-cat">Pathway Activity</span>
   </div>
-  <div class="arch-math" data-latex="\text{ES}(\mathcal{S}) = \max_{1 \le k \le G} \left[ \sum_{j \le k, g_j \in \mathcal{S}} \frac{|r_j|^p}{N_R} - \sum_{j \le k, g_j \notin \mathcal{S}} \frac{1}{G - |\mathcal{S}|} \right], \qquad \text{NES} = \frac{\text{ES}}{\mathbb{E}[\text{ES}_{\text{perm}}]}">$$\text{ES}(\mathcal{S}) = \max_{1 \le k \le G} \left[ \sum_{j \le k, g_j \in \mathcal{S}} \frac{|r_j|^p}{N_R} - \sum_{j \le k, g_j \notin \mathcal{S}} \frac{1}{G - |\mathcal{S}|} \right], \qquad \text{NES} = \frac{\text{ES}}{\mathbb{E}[\text{ES}_{\text{perm}}]}$$</div>
+  <div class="arch-math" data-latex="\Delta_k(\mathcal{S}) = \sum_{j \le k, g_j \in \mathcal{S}} \frac{|r_j|^p}{N_R} - \sum_{j \le k, g_j \notin \mathcal{S}} \frac{1}{G - |\mathcal{S}|}, \quad \text{ES}(\mathcal{S}) = \Delta_{k^\star}(\mathcal{S})\;\;(k^\star = \arg\max_k |\Delta_k|), \quad \text{NES} = \frac{\text{ES}}{\mathbb{E}\!\left[|\text{ES}_{\text{perm}}^{\text{same-sign}}|\right]}">$$\Delta_k(\mathcal{S}) = \sum_{j \le k, g_j \in \mathcal{S}} \frac{|r_j|^p}{N_R} - \sum_{j \le k, g_j \notin \mathcal{S}} \frac{1}{G - |\mathcal{S}|}, \quad \text{ES}(\mathcal{S}) = \Delta_{k^\star}(\mathcal{S})\;\;(k^\star = \arg\max_k |\Delta_k|), \quad \text{NES} = \frac{\text{ES}}{\mathbb{E}\!\left[|\text{ES}_{\text{perm}}^{\text{same-sign}}|\right]}$$</div>
   <p>Evaluates 2,904 contrast-pathway pairs via 10,000 rank permutations (GO, KEGG, Modules, Custom sets), 714 per-condition ssGSEA activity profiles, and 6 per-sample adaptive-state VST axes (Transport, Secretion, Stress, Membrane, Motility, Regulation).</p>
   <ul class="eq-spec-vars"><li><span class='inline-katex' data-latex='r_j'>r_j</span> &mdash; Signed DESeq2 rank metric (log2FC) of gene j in contrast c</li><li><span class='inline-katex' data-latex='\mathcal{S}'>\mathcal{S}</span> &mdash; Pathway or co-expression module gene set; leading edge drives peak ES</li><li><span class='inline-katex' data-latex='A_{a,s}'>A_{a,s}</span> &mdash; Mean VST score of sample s along adaptive functional axis a</li></ul>
   <div class="eq-spec-cite">Primary reference: <a href="https://pubmed.ncbi.nlm.nih.gov/16199517/" target="_blank" rel="noopener">Subramanian et al., PNAS 2005</a></div>
@@ -637,7 +637,7 @@ python3 -m http.server 8080 --directory site</code></pre>
     <span class="eq-spec-cat">Client-Side Enrichment</span>
   </div>
   <div class="arch-math" data-latex="p_{\text{ORA}}(X \ge k) = \sum_{i=k}^{\min(n, M)} \frac{\binom{M}{i} \binom{N - M}{n - i}}{\binom{N}{n}}, \qquad \text{FDR}_m = \min_{j \ge m} \!\left(1,\, \frac{p_{(j)} \cdot K}{j}\right)">$$p_{\text{ORA}}(X \ge k) = \sum_{i=k}^{\min(n, M)} \frac{\binom{M}{i} \binom{N - M}{n - i}}{\binom{N}{n}}, \qquad \text{FDR}_m = \min_{j \ge m} \!\left(1,\, \frac{p_{(j)} \cdot K}{j}\right)$$</div>
-  <p>Executed live in browser memory on any user-pasted or file-dropped gene signature against curated K96243 GMT gene sets (in-host programme, PMC3950516 essentiality, CARD AMR, VFDB virulence, T3SS/T6SS, co-expression modules, KEGG, and GO).</p>
+  <p>Executed live in browser memory on any user-pasted or file-dropped gene signature against curated K96243 GMT gene sets (in-host programme, PMC3950516 essentiality, CARD AMR, VFDB virulence, T3SS/T6SS, co-expression modules, UMAP gene clusters, and KEGG pathways).</p>
   <ul class="eq-spec-vars"><li><span class='inline-katex' data-latex='N = 6{,}425'>N = 6{,}425</span> &mdash; Total K96243 reference genome background loci</li><li><span class='inline-katex' data-latex='M,\, n,\, k'>M,\, n,\, k</span> &mdash; Gene-set size M, user query signature size n, and observed intersection k</li><li><span class='inline-katex' data-latex='K'>K</span> &mdash; Total tested gene sets controlled by Benjamini-Hochberg FDR</li></ul>
   <div class="eq-spec-cite">Primary reference: <a href="https://doi.org/10.1111/j.2517-6161.1995.tb02031.x" target="_blank" rel="noopener">Benjamini &amp; Hochberg, J. R. Stat. Soc. B 1995</a></div>
 </div>
@@ -653,12 +653,12 @@ python3 -m http.server 8080 --directory site</code></pre>
 </div>
 <div class="eq-spec-block" id="eq-F10">
   <div class="eq-spec-head">
-    <span><strong>Equation F10.</strong> Integrated Multi-Evidence Target Scorecard (0–100 Scale)</span>
+    <span><strong>Equation F10.</strong> Integrated Multi-Evidence Target Scorecard (Additive 9-Term Priority)</span>
     <span class="eq-spec-cat">Target Prioritization</span>
   </div>
-  <div class="arch-math" data-latex="S_{\text{target}}(g) = \text{clip}_{[0,100]}\!\left(w_{\text{host}} + w_{\text{cent}} + w_{\text{vir}} + w_{\text{cons}} + w_{\text{fam}} + w_{\text{3D}} + w_{\text{acc}} + 10\,\mathbb{I}_{\text{ess}} - 10\,\mathbb{I}_{\text{AMR}}\right)">$$S_{\text{target}}(g) = \text{clip}_{[0,100]}\!\left(w_{\text{host}} + w_{\text{cent}} + w_{\text{vir}} + w_{\text{cons}} + w_{\text{fam}} + w_{\text{3D}} + w_{\text{acc}} + 10\,\mathbb{I}_{\text{ess}} - 10\,\mathbb{I}_{\text{AMR}}\right)$$</div>
-  <p>Combines in-host transcriptional induction (host_log2FC), co-expression centrality, VFDB virulence, broad-spectrum pathogen conservation (&gt;= 3 of 4 reference pathogens), validated druggable family, PDB/AlphaFold 3D coverage, surface accessibility, experimental K96243 essentiality (+10, Moule et al. 2014 PMC3950516), and intrinsic CARD AMR penalty (-10).</p>
-  <ul class="eq-spec-vars"><li><span class='inline-katex' data-latex='\mathbb{I}_{\text{ess}}'>\mathbb{I}_{\text{ess}}</span> &mdash; 1 if experimentally essential in B. pseudomallei K96243 TraDIS screen (501 mapped loci)</li><li><span class='inline-katex' data-latex='\mathbb{I}_{\text{AMR}}'>\mathbb{I}_{\text{AMR}}</span> &mdash; 1 if CARD antimicrobial-resistance efflux or enzymatic determinant (104 loci)</li><li><span class='inline-katex' data-latex='\text{Tier}'>\text{Tier}</span> &mdash; Top (&gt;= 65), Strong (50–64.9), Moderate (35–49.9), or Low (&lt; 35)</li></ul>
+  <div class="arch-math" data-latex="S_{\text{target}}(g) = \max\!\left(0,\; 25\tilde{L}_{\text{host}} + 20\tilde{C}_D + 15\,\mathbb{I}_{\text{vir}} + 15\tilde{B}_{\text{cons}} + 10\,\mathbb{I}_{\text{fam}} + 8\,\mathbb{I}_{\text{3D}} + 7\,\mathbb{I}_{\text{acc}} + 10\,\mathbb{I}_{\text{ess}} - 10\,\mathbb{I}_{\text{AMR}}\right)">$$S_{\text{target}}(g) = \max\!\left(0,\; 25\tilde{L}_{\text{host}} + 20\tilde{C}_D + 15\,\mathbb{I}_{\text{vir}} + 15\tilde{B}_{\text{cons}} + 10\,\mathbb{I}_{\text{fam}} + 8\,\mathbb{I}_{\text{3D}} + 7\,\mathbb{I}_{\text{acc}} + 10\,\mathbb{I}_{\text{ess}} - 10\,\mathbb{I}_{\text{AMR}}\right)$$</div>
+  <p>Combines normalized positive in-host transcriptional induction (host_log2FC), co-expression centrality, VFDB virulence, cross-pathogen conservation breadth (0–4 reference species; Broad_Spectrum &gt;= 3/4), validated druggable family (301 loci), PDB/UniProt 3D coverage, surface/membrane accessibility, and experimental K96243 essentiality (+10, Moule et al. 2014 PMC3950516), minus intrinsic CARD AMR penalty (-10; positive weights sum to 110).</p>
+  <ul class="eq-spec-vars"><li><span class='inline-katex' data-latex='\mathbb{I}_{\text{ess}}'>\mathbb{I}_{\text{ess}}</span> &mdash; 1 if experimentally essential in B. pseudomallei K96243 TraDIS screen (501 mapped loci)</li><li><span class='inline-katex' data-latex='\mathbb{I}_{\text{AMR}}'>\mathbb{I}_{\text{AMR}}</span> &mdash; 1 if CARD antimicrobial-resistance efflux or enzymatic determinant (104 loci)</li><li><span class='inline-katex' data-latex='\text{Tier}'>\text{Tier}</span> &mdash; Top (&gt; 65.0), Strong (45.1–65.0), Moderate (25.1–45.0), or Low (&lt;= 25.0)</li></ul>
   <div class="eq-spec-cite">Primary reference: <a href="https://pubmed.ncbi.nlm.nih.gov/24570371/" target="_blank" rel="noopener">Moule et al., mBio 2014 (PMC3950516)</a></div>
 </div>
 <div class="eq-spec-block" id="eq-F11">
@@ -756,18 +756,19 @@ python3 -m http.server 8080 --directory site</code></pre>
     </tr>
   </thead>
   <tbody>
-    <tr><td><a href="api/v1/index.json"><code>api/v1/index.json</code></a></td><td>JSON</td><td>Release metadata (<code>v1.4.0</code>), global counts, endpoint directory, and all 86 SQLite table schemas</td></tr>
+    <tr><td><a href="api/v1/index.json"><code>api/v1/index.json</code></a></td><td>JSON</td><td>Release metadata (<code>v1.5.0</code>), global counts, endpoint directory, and all 88 SQLite table schemas</td></tr>
     <tr><td><a href="api/v1/genes_compact.json"><code>api/v1/genes_compact.json</code></a></td><td>JSON</td><td>Columnar master catalogue of all <code>6,425</code> K96243 genes (locus, legacy tag, symbol, coordinates, priority, essentiality, flags)</td></tr>
-    <tr><td><code>api/v1/genes/{BPS_RSxxxxx}.json</code></td><td>JSON</td><td><strong>Per-gene static REST endpoint for all 6,425 genes</strong> (e.g., <a href="api/v1/genes/BPS_RS26365.json"><code>api/v1/genes/BPS_RS26365.json</code></a>): 6-condition TPM, <i>B. mallei</i> CPM, 6-contrast DESeq2, operon/island/orthology, protein features, predicted function, GO/KEGG, variants, PDB/SiteMap/MM-GBSA/STRING</td></tr>
+    <tr><td><code>api/v1/genes/{BPS_RSxxxxx}.json</code></td><td>JSON</td><td><strong>Per-gene static REST endpoint for all 6,425 genes</strong> (e.g., <a href="api/v1/genes/BPS_RS26365.json"><code>api/v1/genes/BPS_RS26365.json</code></a>): 6-condition TPM, <i>B. mallei</i> CPM, 6-contrast DESeq2, UniProt biochemistry &amp; molecule processing, curated PubMed PMIDs, operon/island/orthology, variants, PDB/SiteMap/MM-GBSA/STRING</td></tr>
     <tr><td><a href="api/v1/atlas_umap.json"><code>api/v1/atlas_umap.json</code></a></td><td>JSON</td><td>212 Sample UMAP/PCA coordinates + QC + 6-axis adaptive scores + 18 BioProject methodologies + 3,000 Gene UMAP + 12 functional clusters</td></tr>
-    <tr><td><a href="api/v1/de_contrasts.json"><code>api/v1/de_contrasts.json</code></a></td><td>JSON</td><td>Full 6-contrast DESeq2 statistics (<code>log2FC</code>, <code>padj</code>, <code>baseMean</code>) across all <code>6,375</code> quantified genes</td></tr>
-    <tr><td><a href="api/v1/enrichment_gsea.json"><code>api/v1/enrichment_gsea.json</code></a></td><td>JSON</td><td><code>2,904</code> GSEA results with leading-edge loci, <code>714</code> ssGSEA condition scores, <code>30</code> adaptive-axis tests, and module GO/KEGG ORA</td></tr>
+    <tr><td><a href="api/v1/de_contrasts.json"><code>api/v1/de_contrasts.json</code></a></td><td>JSON</td><td>Full 6-contrast DESeq2 statistics (<code>log2FC</code>, <code>padj</code>, per-contrast <code>baseMean</code>) across all <code>6,375</code> quantified genes</td></tr>
+    <tr><td><a href="api/v1/enrichment_gsea.json"><code>api/v1/enrichment_gsea.json</code></a></td><td>JSON</td><td><code>2,904</code> GSEA results with leading-edge loci, <code>714</code> ssGSEA condition scores, <code>30</code> adaptive-axis tests, and unbiased BH-FDR module GO/KEGG ORA</td></tr>
     <tr><td><a href="api/v1/networks_operons.json"><code>api/v1/networks_operons.json</code></a></td><td>JSON</td><td>Co-expression hub edges, TF regulatory edges, <code>2,052</code> STRING PPI edges, <code>38</code> module summaries, and <code>145</code> genomic islands</td></tr>
     <tr><td><a href="api/v1/amr_variants.json"><code>api/v1/amr_variants.json</code></a></td><td>JSON</td><td><code>108</code> AMR-host dual-role profiles, <code>18</code> curated resistance mutations, <code>4</code> AMRFinderPlus hits, and <code>2,558</code> coding variants</td></tr>
     <tr><td><a href="api/v1/selectivity_mmgbsa.json"><code>api/v1/selectivity_mmgbsa.json</code></a></td><td>JSON</td><td><code>115</code> Prime MM-GBSA &amp; human <code>ATP5F1B</code> selectivity evaluations + <code>18</code> SiteMap pockets + <code>92</code> Glide SP poses + <code>333</code> RCSB PDBs</td></tr>
-    <tr><td><a href="api/v1/qsar_sali.json"><code>api/v1/qsar_sali.json</code></a></td><td>JSON</td><td><code>40</code> QSAR benchmarks, <code>40</code> Tukey HSD tiers, <code>732</code> OOF/scaffold predictions, <code>673</code> SALI cliffs, <code>262</code> MMPA pairs, and ChEMBL bioactivities</td></tr>
-    <tr><td><a href="api/v1/clinical_drugs.json"><code>api/v1/clinical_drugs.json</code></a></td><td>JSON</td><td><code>13</code> ClinicalTrials.gov records, <code>29</code> RDKit CNS MPO / eNTRY profiles, <code>22</code> QikProp 3D ADMET records, <code>27</code> FDA monographs, and <code>31</code> ChEMBL warnings</td></tr>
-    <tr><td><a href="api/v1/host_hdt_lit.json"><code>api/v1/host_hdt_lit.json</code></a></td><td>JSON</td><td>Dual-RNA-seq top host/immune genes, <code>32</code> Open Targets / HPA HDT targets, <code>60</code> Reactome pathways, and <code>90</code> Europe PMC papers</td></tr>
+    <tr><td><a href="api/v1/qsar_sali.json"><code>api/v1/qsar_sali.json</code></a></td><td>JSON</td><td><code>40</code> QSAR benchmarks, <code>40</code> Tukey HSD tiers, <code>732</code> OOF/scaffold predictions, all <code>673</code> SALI cliffs, all <code>262</code> MMPA pairs, and ChEMBL bioactivities</td></tr>
+    <tr><td><a href="api/v1/clinical_drugs.json"><code>api/v1/clinical_drugs.json</code></a></td><td>JSON</td><td><code>23</code> ClinicalTrials.gov records, <code>23</code> openFDA SPL labels, <code>29</code> RDKit CNS MPO / eNTRY profiles, <code>22</code> QikProp 3D ADMET records, and ChEMBL warnings</td></tr>
+    <tr><td><a href="api/v1/openfda_labels.json"><code>api/v1/openfda_labels.json</code></a></td><td>JSON</td><td><code>23</code> official US FDA SPL drug labels (NDA/ANDA/BLA, Boxed Warnings, Indications, Microbiology, Top 5 FAERS adverse events, DailyMed links)</td></tr>
+    <tr><td><a href="api/v1/host_hdt_lit.json"><code>api/v1/host_hdt_lit.json</code></a></td><td>JSON</td><td>Dual-RNA-seq top host/immune genes, <code>32</code> Open Targets / HPA HDT targets, <code>60</code> Reactome pathways, and <code>268</code> verified PubMed / Europe PMC papers</td></tr>
     <tr><td><a href="api/v1/BPS_Transcriptome_Atlas_gene_sets.gmt"><code>api/v1/BPS_Transcriptome_Atlas_gene_sets.gmt</code></a></td><td>GMT</td><td>Standard GSEA / Enrichr gene-set library covering in-host, TraDIS essential, Scorecard, CARD AMR, VFDB virulence, T3SS/T6SS, and modules</td></tr>
   </tbody>
 </table>
@@ -781,7 +782,7 @@ python3 examples/bps_atlas_client.py https://siddugayam.github.io/BPS_Transcript
 </section>
 
     <footer class="wiki-footer">
-      <span><strong>BPS Transcriptome Atlas (v1.4.0)</strong> &middot; <i>Burkholderia pseudomallei</i> K96243 &middot; Code: <code>MIT</code> &middot; Data: <code>CC BY 4.0</code></span>
+      <span><strong>BPS Transcriptome Atlas (v1.5.0)</strong> &middot; <i>Burkholderia pseudomallei</i> K96243 &middot; Code: <code>MIT</code> &middot; Data: <code>CC BY 4.0</code></span>
       <span>Repository: <a href="https://github.com/siddugayam/BPS_Transcriptome_Atlas" target="_blank" rel="noopener">github.com/siddugayam/BPS_Transcriptome_Atlas</a></span>
     </footer>
   </article>
