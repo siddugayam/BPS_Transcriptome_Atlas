@@ -31,16 +31,40 @@ function getEdgesForActiveLayer() {
   return (nw.coexpr_edges || []).map(e => ({ a: e[0], b: e[1], w: e[2], coexpr: 1, operon: 0, directed: false }));
 }
 
-function onNetworkLayerChange() {
+function onNetworkScopeChange() {
+  onNetworkLayerChange();
+}
+
+function selectNetworkModule(modId) {
+  const scopeEl = document.getElementById('net-scope-sel');
+  if (scopeEl) scopeEl.value = 'module';
+  onNetworkLayerChange(modId);
+}
+
+function onNetworkLayerChange(prefValue = '') {
   const sel = document.getElementById('net-focal-sel');
+  const scopeEl = document.getElementById('net-scope-sel');
+  const scope = scopeEl ? scopeEl.value : 'ego';
   const edges = getEdgesForActiveLayer();
   const deg = new Map();
   edges.forEach(e => {
     deg.set(e.a, (deg.get(e.a) || 0) + 1);
     deg.set(e.b, (deg.get(e.b) || 0) + 1);
   });
-  const hubs = Array.from(deg.entries()).sort((x, y) => y[1] - x[1]).slice(0, 140);
-  const curFocal = currentGene && deg.has(currentGene.Gene) ? currentGene.Gene : (hubs[0] ? hubs[0][0] : '');
+
+  if (scope === 'module') {
+    const msum = (OM.networks && OM.networks.module_summary) ? OM.networks.module_summary : [];
+    sel.innerHTML = msum.map(m =>
+      `<option value="${escAttr(m.Module)}">${esc(m.Module)} (${m.n_genes}) · ${esc(smartTrunc(m.label || '', 24))}</option>`
+    ).join('');
+    const want = prefValue || (currentGene && currentGene.Module ? currentGene.Module : (msum[0] ? msum[0].Module : ''));
+    if (want && Array.from(sel.options).some(o => o.value === want)) sel.value = want;
+    renderNetworkGraph();
+    return;
+  }
+
+  const hubs = Array.from(deg.entries()).sort((x, y) => y[1] - x[1]).slice(0, 160);
+  const curFocal = prefValue || (currentGene && deg.has(currentGene.Gene) ? currentGene.Gene : (hubs[0] ? hubs[0][0] : ''));
   sel.innerHTML = hubs.map(([gid, cnt]) => {
     const g = GENE_MAP.get(String(gid).toUpperCase());
     const lbl = g ? (g.Symbol ? `${g.Symbol} (${g.Gene})` : g.Gene) : gid;
@@ -56,28 +80,54 @@ function renderNetworkGraph() {
     onNetworkLayerChange();
     return;
   }
+  const scopeEl = document.getElementById('net-scope-sel');
+  const scope = scopeEl ? scopeEl.value : 'ego';
   const focal = sel.value;
   const maxN = parseInt(document.getElementById('net-max-nodes').value || '40', 10);
   const allEdges = getEdgesForActiveLayer();
 
-  // Collect direct neighbors of focal sorted by |weight|
-  const incident = allEdges
-    .filter(e => e.a === focal || e.b === focal)
-    .sort((x, y) => Math.abs(y.w) - Math.abs(x.w));
-  const nodeSet = new Set([focal]);
-  incident.forEach(e => {
-    if (nodeSet.size < maxN) { nodeSet.add(e.a); nodeSet.add(e.b); }
-  });
-  // If ego graph is small, expand 2nd-hop high-weight neighbors up to maxN
-  if (nodeSet.size < Math.min(18, maxN)) {
-    const hop2 = allEdges.filter(e => nodeSet.has(e.a) || nodeSet.has(e.b)).sort((x, y) => Math.abs(y.w) - Math.abs(x.w));
-    hop2.forEach(e => { if (nodeSet.size < maxN) { nodeSet.add(e.a); nodeSet.add(e.b); } });
+  const nodeSet = new Set();
+  let centerNodeId = focal;
+
+  if (scope === 'module') {
+    const modGenes = new Set(GENES.filter(g => g.Module === focal).map(g => g.Gene));
+    const modDeg = new Map();
+    allEdges.forEach(e => {
+      if (modGenes.has(e.a) && modGenes.has(e.b)) {
+        modDeg.set(e.a, (modDeg.get(e.a) || 0) + 1);
+        modDeg.set(e.b, (modDeg.get(e.b) || 0) + 1);
+      }
+    });
+    const rankedMod = Array.from(modGenes).sort((a, b) => (modDeg.get(b) || 0) - (modDeg.get(a) || 0) || ((GENE_MAP.get(b)?.Target_Priority || 0) - (GENE_MAP.get(a)?.Target_Priority || 0)));
+    rankedMod.slice(0, maxN).forEach(gid => nodeSet.add(gid));
+    centerNodeId = rankedMod[0] || '';
+  } else {
+    nodeSet.add(focal);
+    const incident = allEdges
+      .filter(e => e.a === focal || e.b === focal)
+      .sort((x, y) => Math.abs(y.w) - Math.abs(x.w));
+    incident.forEach(e => {
+      if (nodeSet.size < maxN) { nodeSet.add(e.a); nodeSet.add(e.b); }
+    });
+    if (nodeSet.size < Math.min(18, maxN)) {
+      const hop2 = allEdges.filter(e => nodeSet.has(e.a) || nodeSet.has(e.b)).sort((x, y) => Math.abs(y.w) - Math.abs(x.w));
+      hop2.forEach(e => { if (nodeSet.size < maxN) { nodeSet.add(e.a); nodeSet.add(e.b); } });
+    }
   }
 
-  const subEdges = allEdges
+  let subEdges = allEdges
     .filter(e => nodeSet.has(e.a) && nodeSet.has(e.b))
     .sort((x, y) => Math.abs(y.w) - Math.abs(x.w))
-    .slice(0, 160);
+    .slice(0, 180);
+
+  // If module has sparse edges in the active layer (e.g. STRING), supplement with co-expression edges inside module
+  if (scope === 'module' && subEdges.length < 6 && OM.networks && OM.networks.coexpr_edges) {
+    const extra = OM.networks.coexpr_edges
+      .filter(e => nodeSet.has(e[0]) && nodeSet.has(e[1]))
+      .map(e => ({ a: e[0], b: e[1], w: e[2], coexpr: 1, operon: 0, directed: false }))
+      .slice(0, 140);
+    if (extra.length > subEdges.length) subEdges = extra;
+  }
 
   const degMap = new Map();
   subEdges.forEach(e => {
@@ -89,7 +139,7 @@ function renderNetworkGraph() {
   const ids = Array.from(nodeSet);
   netNodes = ids.map((id, i) => {
     const g = GENE_MAP.get(String(id).toUpperCase()) || { Gene: id, Symbol: id };
-    const isCenter = id === focal;
+    const isCenter = id === centerNodeId;
     const ang = (2 * Math.PI * i) / Math.max(1, ids.length);
     const rad = isCenter ? 0 : (105 + (i % 4) * 34);
     return {
@@ -107,12 +157,25 @@ function renderNetworkGraph() {
     ti: idxById.get(e.b)
   })).filter(e => e.si !== undefined && e.ti !== undefined);
 
-  stabilizeForceLayout(W, H, 140);
+  stabilizeForceLayout(W, H, 145);
   drawNetworkCanvas();
 
-  // Render edge & module tables
-  document.getElementById('net-graph-summary').innerHTML =
-    `<span><strong>${netNodes.length} loci &middot; ${netEdges.length} edges</strong> centered on <code>${esc(focal)}</code> &middot; Drag nodes to inspect topology; double-click node for 3D structure</span>`;
+  const scopeDesc = scope === 'module'
+    ? `in community <code>${esc(focal)}</code> (hub: <code>${esc(centerNodeId)}</code>)`
+    : `centered on <code>${esc(focal)}</code>`;
+  document.getElementById('net-graph-summary').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+      <span><strong>${netNodes.length} loci &middot; ${netEdges.length} edges</strong> ${scopeDesc} &middot; Drag nodes to inspect; double-click node for 3D Explorer</span>
+    </div>
+    <div class="plot-legend" style="margin-top:6px;">
+      <span class="leg-item"><span class="leg-dot" style="background:#c5221f;"></span>Focal / Primary Hub</span>
+      <span class="leg-item"><span class="leg-dot" style="background:#d97706;"></span>Top Tier (&gt;65)</span>
+      <span class="leg-item"><span class="leg-dot" style="background:#00709b;"></span>Strong Tier (45–65)</span>
+      <span class="leg-item"><span class="leg-dot" style="background:#137333;"></span>TraDIS Essential</span>
+      <span class="leg-item"><span class="leg-line" style="border-top:2.2px solid #137333;"></span>Operon + Co-Expr</span>
+      <span class="leg-item"><span class="leg-line" style="border-top:2px solid #00709b;"></span>Shared Operon</span>
+      <span class="leg-item"><span class="leg-line" style="border-top:1.6px solid #c5221f;"></span>Negative Corr.</span>
+    </div>`;
 
   document.getElementById('net-edges-tbody').innerHTML = netEdges.slice(0, 120).map(e => {
     const ga = netNodes[e.si].g, gb = netNodes[e.ti].g;
@@ -130,7 +193,7 @@ function renderNetworkGraph() {
   }).join('');
 
   const msum = (OM.networks && OM.networks.module_summary) ? OM.networks.module_summary : [];
-  document.getElementById('mod-summary-tbody').innerHTML = msum.map(m => `<tr>
+  document.getElementById('mod-summary-tbody').innerHTML = msum.map(m => `<tr class="clickable" onclick="selectNetworkModule('${escAttr(m.Module)}')" title="Click to load ${escAttr(m.Module)} internal co-expression subnetwork">
     <td class="mono"><strong>${esc(m.Module)}</strong></td>
     <td class="mono">${m.n_genes}</td>
     <td>${esc(m.label)}</td>
@@ -352,38 +415,100 @@ function exportNetworkEdgesCSV() {
   downloadBlob(rowsToCSV(cols, rows), 'bps_subnetwork_edges.csv');
 }
 
-/* 145 Genomic Islands Karyotype & Species Orthology */
+/* 145 Genomic Islands Karyotype & 4-Species Orthology */
 function renderIslandsAndSpecies() {
   const islands = (D.atlas && D.atlas.islands) ? D.atlas.islands : [];
   if (!islands.length) return;
-  const W = 980, H = 148;
+  const W = 980, H = 204;
   const chr1Len = 4074542, chr2Len = 3173005;
-  const x0 = 105, span1 = 830, span2 = Math.round((chr2Len / chr1Len) * span1);
+  const x0 = 118, span1 = 824, span2 = Math.round((chr2Len / chr1Len) * span1);
+  const nPai = islands.filter(r => r.pathogenicity_island).length;
+
+  // Megabase ruler ticks (0.0, 0.5, ..., 4.0 Mb)
+  let ticks1 = '', ticks2 = '';
+  for (let mb = 0; mb <= 4.0; mb += 0.5) {
+    const bp = mb * 1e6;
+    if (bp <= chr1Len) {
+      const tx = x0 + (bp / chr1Len) * span1;
+      ticks1 += `<line x1="${tx.toFixed(1)}" y1="22" x2="${tx.toFixed(1)}" y2="27" stroke="#94a3b8" stroke-width="1"/>` +
+        `<text x="${tx.toFixed(1)}" y="19" text-anchor="middle" font-size="9" font-family="monospace" fill="#64748b">${mb.toFixed(1)} Mb</text>`;
+    }
+    if (bp <= chr2Len) {
+      const tx2 = x0 + (bp / chr2Len) * span2;
+      ticks2 += `<line x1="${tx2.toFixed(1)}" y1="114" x2="${tx2.toFixed(1)}" y2="119" stroke="#94a3b8" stroke-width="1"/>` +
+        `<text x="${tx2.toFixed(1)}" y="130" text-anchor="middle" font-size="9" font-family="monospace" fill="#64748b">${mb.toFixed(1)} Mb</text>`;
+    }
+  }
 
   const drawIsl = (r) => {
-    const isC2 = String(r.Chr).includes('2');
-    const y = isC2 ? 88 : 34;
+    const isC2 = fmtChr(r.Chr).includes('2');
+    const y = isC2 ? 86 : 32;
     const maxBp = isC2 ? chr2Len : chr1Len;
     const sp = isC2 ? span2 : span1;
     const sx = x0 + ((r.Start || 0) / maxBp) * sp;
     const w = Math.max(3.5, (((r.End || r.Start) - (r.Start || 0)) / maxBp) * sp);
     const col = r.pathogenicity_island ? '#c5221f' : '#00709b';
     const firstGene = (r.members || '').split(/[;, ]+/)[0] || '';
-    return `<rect x="${sx.toFixed(1)}" y="${y}" width="${w.toFixed(1)}" height="22" rx="3" fill="${col}" fill-opacity="0.86" style="cursor:pointer;"
+    return `<rect x="${sx.toFixed(1)}" y="${y}" width="${w.toFixed(1)}" height="22" rx="3" fill="${col}" fill-opacity="0.88" stroke="#ffffff" stroke-width="0.5" style="cursor:pointer;"
       onclick="${firstGene ? `jumpToGene('${escAttr(firstGene)}')` : ''}"
-      onmousemove="showPlotTip(event,'Island ${escAttr(r.Island_ID)} (Chr ${escAttr(r.Chr)})',['${r.Start}–${r.End} bp · ${r.n_genes} genes · Mean GC ${num(r.mean_GC,1)}%','${r.pathogenicity_island ? 'Candidate Pathogenicity Island ('+r.n_virulence+' virulence loci)' : 'Horizontally acquired genomic island'}'])"
+      onmousemove="showPlotTip(event,'Island ${escAttr(r.Island_ID)} (${escAttr(fmtChr(r.Chr))})',['${(r.Start||0).toLocaleString()}–${(r.End||0).toLocaleString()} bp · ${r.n_genes} genes · Mean GC ${num(r.mean_GC,1)}%','${r.pathogenicity_island ? 'Candidate Pathogenicity Island ('+r.n_virulence+' VFDB virulence loci)' : 'Horizontally acquired genomic island (absent in B. thailandensis)'}'])"
       onmouseleave="hidePlotTip()"/>`;
   };
 
+  // Compute 4-species comparative conservation summary across all 6,425 K96243 loci
+  const totG = GENES.length || 6425;
+  let nBm = 0, nBt = 0, nPath = 0, nBroad = 0;
+  const btIdents = [];
+  for (let i = 0; i < GENES.length; i++) {
+    const g = GENES[i];
+    if (g.In_Bmallei === 1) nBm++;
+    if (g.Bthai_ortholog === 1) {
+      nBt++;
+      if (g.Bthai_pident) btIdents.push(g.Bthai_pident);
+    }
+    if (g.Pathogenicity_candidate === 1) nPath++;
+    if (g.Broad_Spectrum === 1) nBroad++;
+  }
+  btIdents.sort((a, b) => a - b);
+  const medBtId = btIdents.length ? quantileSorted(btIdents, 0.5).toFixed(1) : '—';
+
+  const consItems = [
+    { lbl: 'B. mallei ATCC 23344 Orthologs', cnt: nBm, col: '#00709b' },
+    { lbl: `B. thailandensis E264 RBH (med ${medBtId}% id)`, cnt: nBt, col: '#0d9488' },
+    { lbl: 'Pathogenicity Candidates (Bm+ / Bt−)', cnt: nPath, col: '#c5221f' },
+    { lbl: 'Broad-Spectrum Conserved (4/4 spp.)', cnt: nBroad, col: '#7c3aed' },
+  ];
+  const consCards = consItems.map((it, idx) => {
+    const bx = 12 + idx * 240;
+    const pct = ((it.cnt / totG) * 100).toFixed(1);
+    const barW = Math.max(4, Math.round((it.cnt / totG) * 212));
+    return `<g>
+      <rect x="${bx}" y="148" width="228" height="46" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+      <text x="${bx + 10}" y="164" font-size="9.6" font-weight="600" fill="#475569">${esc(it.lbl)}</text>
+      <text x="${bx + 10}" y="178" font-size="10.5" font-weight="700" font-family="monospace" fill="#0f172a">${it.cnt.toLocaleString()} / ${totG.toLocaleString()} (${pct}%)</text>
+      <rect x="${bx + 10}" y="183" width="208" height="5" rx="2.5" fill="#e2e8f0"/>
+      <rect x="${bx + 10}" y="183" width="${barW}" height="5" rx="2.5" fill="${it.col}"/>
+    </g>`;
+  }).join('');
+
   document.getElementById('islands-karyotype-wrap').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">
-    <text x="12" y="49" font-size="11.5" font-weight="700" fill="#202124">Chr 1 (4.07 Mb)</text>
-    <rect x="${x0}" y="40" width="${span1}" height="10" rx="5" fill="#e2e8f0"/>
-    <text x="12" y="103" font-size="11.5" font-weight="700" fill="#202124">Chr 2 (3.17 Mb)</text>
-    <rect x="${x0}" y="94" width="${span2}" height="10" rx="5" fill="#e2e8f0"/>
+    <text x="12" y="45" font-size="11.5" font-weight="700" fill="#202124">Chr 1 (4.07 Mb)</text>
+    <text x="12" y="58" font-size="9.5" fill="#64748b">NC_006350.1</text>
+    ${ticks1}
+    <rect x="${x0}" y="38" width="${span1}" height="10" rx="5" fill="#e2e8f0"/>
+    <text x="12" y="99" font-size="11.5" font-weight="700" fill="#202124">Chr 2 (3.17 Mb)</text>
+    <text x="12" y="112" font-size="9.5" fill="#64748b">NC_006351.1</text>
+    <rect x="${x0}" y="92" width="${span2}" height="10" rx="5" fill="#e2e8f0"/>
+    ${ticks2}
     ${islands.map(drawIsl).join('')}
-    <text x="${x0}" y="136" font-size="10" fill="#5f6368"><tspan fill="#c5221f" font-weight="700">&#9632;</tspan> Candidate Pathogenicity Island (Virulence + Absent in B. thailandensis) &nbsp;&middot;&nbsp; <tspan fill="#00709b" font-weight="700">&#9632;</tspan> Genomic Island (Click block to inspect locus)</text>
-  </svg>`;
-  attachSvgHud('islands-karyotype-wrap', 'BPS_145_Genomic_Islands_Karyotype', 'K96243 Genomic & Pathogenicity Islands');
+    ${consCards}
+  </svg>
+  <div class="plot-legend">
+    <span class="leg-item"><span class="leg-box" style="background:#c5221f;"></span>Candidate Pathogenicity Island (${nPai} islands: VFDB Virulence + Absent in <i>B. thailandensis</i>)</span>
+    <span class="leg-item"><span class="leg-box" style="background:#00709b;"></span>Horizontally Acquired Genomic Island (${islands.length - nPai} islands)</span>
+    <span class="meta-note" style="margin-left:auto;">Click any chromosomal island block to inspect its lead K96243 locus</span>
+  </div>`;
+  attachSvgHud('islands-karyotype-wrap', 'BPS_145_Genomic_Islands_Karyotype', 'K96243 Genomic Islands & 4-Species Conservation');
   renderIslandsTable();
 }
 
@@ -393,8 +518,8 @@ function renderIslandsTable() {
   const q = (document.getElementById('isl-search').value || '').trim().toLowerCase();
   const filt = islands.filter(r => {
     if (cf === 'PAI' && !r.pathogenicity_island) return false;
-    if (cf === '1' && String(r.Chr).includes('2')) return false;
-    if (cf === '2' && !String(r.Chr).includes('2')) return false;
+    if (cf === '1' && fmtChr(r.Chr).includes('2')) return false;
+    if (cf === '2' && !fmtChr(r.Chr).includes('2')) return false;
     if (q && !`${r.Island_ID} ${r.members||''}`.toLowerCase().includes(q)) return false;
     return true;
   });
@@ -422,25 +547,64 @@ function renderAmrWorkbench() {
     return true;
   });
 
-  // Top 14 AMR genes condition expression SVG heatmap
+  // Top 14 AMR genes condition expression SVG heatmap with numeric log2(TPM+1) values + colorbar + abx_samples banner
   const topAmr = prof.slice(0, 14);
   const conds = OM.cond_names || ['Mouse_Infection','Human_Associated','Biofilm','Stress_Response','Mutant_Study','Pure_Bacterial'];
+  const condShort = {
+    Mouse_Infection: 'Mouse Inf.',
+    Human_Associated: 'Human Ser.',
+    Biofilm: 'Biofilm',
+    Stress_Response: 'Stress',
+    Mutant_Study: 'Mutant',
+    Pure_Bacterial: 'Pure Cult.'
+  };
   if (topAmr.length && OM.expr_by_gene) {
-    const cW = 68, cH = 21, lW = 140, tH = 28;
-    const W = lW + conds.length * cW + 12, H = tH + topAmr.length * cH + 10;
-    const hdr = conds.map((c, j) => `<text x="${lW + j * cW + cW / 2}" y="18" text-anchor="middle" font-size="9.5" font-weight="600" fill="#202124">${esc((COND_LABELS[c]||c).split(' ')[0])}</text>`).join('');
+    const cW = 64, cH = 22, lW = 132, tH = 36, rW = 62;
+    const W = lW + conds.length * cW + rW + 10;
+    const H = tH + topAmr.length * cH + 40;
+    const hdr = conds.map((c, j) =>
+      `<text x="${lW + j * cW + (cW - 2) / 2}" y="26" text-anchor="middle" font-size="9.5" font-weight="600" fill="#202124">${esc(condShort[c] || c)}</text>`
+    ).join('') + `<text x="${lW + conds.length * cW + rW / 2}" y="26" text-anchor="middle" font-size="9.5" font-weight="700" fill="#475569">Host FC</text>`;
+
     const rows = topAmr.map((r, i) => {
       const y = tH + i * cH;
       const arr = OM.expr_by_gene[r.Gene] || [0,0,0,0,0,0];
       const cells = conds.map((c, j) => {
-        const lv = Math.min(10, Math.log2((arr[j] || 0) + 1));
-        const frac = lv / 10;
-        const bg = `rgb(${Math.round(248 - 220 * frac)},${Math.round(250 - 140 * frac)},${Math.round(252 - 110 * frac)})`;
-        return `<rect x="${lW + j * cW}" y="${y}" width="${cW - 2}" height="${cH - 2}" rx="2.5" fill="${bg}" onmousemove="showPlotTip(event,'${escAttr(r.Symbol || r.Gene)} · ${escAttr(c)}',['Mean TPM: ${(arr[j]||0).toFixed(1)}'])" onmouseleave="hidePlotTip()"/>`;
+        const rawTpm = arr[j] || 0;
+        const lv = Math.log2(rawTpm + 1);
+        const frac = Math.min(1, lv / 10);
+        const bg = `rgb(${Math.round(245 - 222 * frac)},${Math.round(249 - 142 * frac)},${Math.round(252 - 108 * frac)})`;
+        const txtCol = frac > 0.54 ? '#ffffff' : '#1e293b';
+        return `<g style="cursor:pointer;" onclick="jumpToGene('${escAttr(r.Gene)}')" onmousemove="showPlotTip(event,'${escAttr(r.Symbol || r.Gene)} · ${escAttr(COND_LABELS[c] || c)}',['Mean expression: ${rawTpm.toFixed(1)} TPM · log₂(TPM+1) = ${lv.toFixed(2)}','Host log₂FC: ${num(r.host_lfc,2)}${r.dual_role==1 ? ' (Dual-Role AMR + Host)' : ''}'])" onmouseleave="hidePlotTip()">
+          <rect x="${lW + j * cW}" y="${y}" width="${cW - 2}" height="${cH - 2}" rx="3" fill="${bg}" stroke="#ffffff" stroke-width="0.6"/>
+          <text x="${lW + j * cW + (cW - 2) / 2}" y="${y + 13.5}" text-anchor="middle" font-size="9" font-family="monospace" fill="${txtCol}">${lv.toFixed(1)}</text>
+        </g>`;
       }).join('');
-      return `<text x="${lW - 6}" y="${y + 14}" text-anchor="end" font-size="10" font-weight="600" fill="#00709b" style="cursor:pointer;" onclick="jumpToGene('${escAttr(r.Gene)}')">${esc((r.Symbol || r.Gene).slice(0, 18))}</text>${cells}`;
+      const hlfc = r.host_lfc;
+      const hlfcCol = (hlfc || 0) > 1 ? '#c5221f' : ((hlfc || 0) < -0.5 ? '#00709b' : '#475569');
+      const hlfcTxt = (hlfc !== null && hlfc !== undefined) ? `${hlfc >= 0 ? '+' : ''}${Number(hlfc).toFixed(2)}` : '—';
+      return `<text x="${lW - 7}" y="${y + 14}" text-anchor="end" font-size="10" font-weight="600" fill="#00709b" style="cursor:pointer;" onclick="jumpToGene('${escAttr(r.Gene)}')">${esc((r.Symbol || r.amrfinder_symbol || r.Gene).slice(0, 17))}</text>${cells}<text x="${lW + conds.length * cW + rW / 2}" y="${y + 14}" text-anchor="middle" font-size="9.5" font-weight="700" font-family="monospace" fill="${hlfcCol}">${hlfcTxt}</text>`;
     }).join('');
-    document.getElementById('amr-heatmap-wrap').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">${hdr}${rows}</svg>`;
+
+    const cbY = tH + topAmr.length * cH + 11;
+    const cb = buildSvgColorbar('amrTpmGrad', lW + 95, cbY, 190, 9, [
+      [0, 'rgb(245,249,252)'], [50, 'rgb(134,178,198)'], [100, 'rgb(23,107,144)']
+    ], '0.0', '5.0', '≥10.0', 'log₂(TPM + 1)');
+
+    const abxRuns = amr.abx_samples || [];
+    const abxSummary = abxRuns.length
+      ? (() => {
+          const byAbx = new Map();
+          abxRuns.forEach(s => {
+            const k = `${s.Antibiotic} (${s.study_accession})`;
+            byAbx.set(k, (byAbx.get(k) || 0) + 1);
+          });
+          const badges = Array.from(byAbx.entries()).map(([k, cnt]) => `<span class="pill pill-info">${esc(k)}: ${cnt} runs</span>`).join(' ');
+          return `<div class="table-guide" style="margin-top:6px;"><strong>Antibiotic-Challenged RNA-seq Runs (${abxRuns.length}):</strong> ${badges}</div>`;
+        })()
+      : '';
+
+    document.getElementById('amr-heatmap-wrap').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">${hdr}${rows}${cb}</svg>${abxSummary}`;
     attachSvgHud('amr-heatmap-wrap', 'BPS_AMR_Condition_Expression', 'AMR Determinant Expression Across Conditions');
   }
 
@@ -488,47 +652,173 @@ function openDockedPose3D(targetSym, cmpdName) {
   jumpToGene(targetToGene[targetSym] || 'BPS_RS26365', cmpdName);
 }
 
+let activeMmgbsaKey = '';
+
+function selectMmgbsaDecomp(targetSym, cmpdName) {
+  activeMmgbsaKey = `${targetSym}::${cmpdName}`;
+  renderSelectivityView();
+}
+
+function renderMmgbsaEnergyDecomp(rec) {
+  const wrap = document.getElementById('mmgbsa-energy-decomp-wrap');
+  if (!wrap) return;
+  if (!rec) { wrap.innerHTML = ''; return; }
+  const terms = [
+    { lbl: 'Coulomb Electrostatic', val: rec.MMGBSA_Coulomb ?? 0, hint: 'Gas-phase OPLS4 electrostatic interaction' },
+    { lbl: 'van der Waals (vdW)', val: rec.MMGBSA_vdW ?? 0, hint: 'Non-polar dispersion & steric packing' },
+    { lbl: 'Lipophilic (Lipo)', val: rec.MMGBSA_Lipo ?? 0, hint: 'Hydrophobic cavity enclosure reward' },
+    { lbl: 'GB Polar Solvation', val: rec.MMGBSA_Solv_GB ?? 0, hint: 'VSGB 2.1 desolvation penalty / polar screen' },
+    { lbl: 'Ligand Strain', val: rec.Lig_Strain_kcal_mol ?? 0, hint: 'Bound vs free conformer internal penalty' },
+  ];
+  const vals = terms.map(t => Number(t.val) || 0);
+  const minE = Math.min(-45, Math.floor((Math.min(...vals) - 6) / 10) * 10);
+  const maxE = Math.max(25, Math.ceil((Math.max(...vals) + 8) / 10) * 10);
+
+  const W = 620, H = 196, padL = 136, padR = 46, padT = 32, padB = 36;
+  const pw = W - padL - padR, ph = H - padT - padB;
+  const ax = buildSvgAxes({
+    padL, padT, pw, ph,
+    xMin: minE, xMax: maxE, yMin: 0, yMax: terms.length,
+    yTicks: [],
+    xLabel: 'Prime MM-GBSA Energy Component (kcal/mol; negative = favorable binding)'
+  });
+  const xZero = ax.sx(0);
+  const rowH = ph / terms.length;
+
+  const bars = terms.map((t, i) => {
+    const v = Number(t.val) || 0;
+    const cy = padT + (i + 0.5) * rowH;
+    const xVal = ax.sx(v);
+    const bx = Math.min(xZero, xVal);
+    const bw = Math.max(2, Math.abs(xVal - xZero));
+    const col = v <= 0 ? (t.lbl.includes('Lipo') ? '#0d9488' : '#00709b') : (t.lbl.includes('Strain') ? '#c5221f' : '#d97706');
+    const lblX = v < 0 ? Math.max(padL + 4, bx - 5) : Math.min(W - 4, bx + bw + 5);
+    const anchor = v < 0 ? 'end' : 'start';
+    return `<g onmousemove="showPlotTip(event,'${escAttr(rec.Target_Symbol)} + ${escAttr(rec.Compound)} · ${escAttr(t.lbl)}',['${v>=0?'+':''}${v.toFixed(2)} kcal/mol','${escAttr(t.hint)}'])" onmouseleave="hidePlotTip()">
+      <text x="${padL - 8}" y="${(cy + 3.5).toFixed(1)}" text-anchor="end" font-size="9.8" font-weight="600" fill="#202124">${esc(t.lbl)}</text>
+      <rect x="${bx.toFixed(1)}" y="${(cy - 6.5).toFixed(1)}" width="${bw.toFixed(1)}" height="13" rx="2.5" fill="${col}" fill-opacity="0.88"/>
+      <text x="${lblX.toFixed(1)}" y="${(cy + 3.3).toFixed(1)}" text-anchor="${anchor}" font-size="9.2" font-family="monospace" font-weight="600" fill="#1e293b">${v >= 0 ? '+' : ''}${v.toFixed(1)}</text>
+    </g>`;
+  }).join('');
+
+  const ddg = rec.ddG_Selectivity_vs_ATP5F1B;
+  const ddgStr = (ddg !== null && ddg !== undefined) ? ` · ΔΔG_sel = ${ddg >= 0 ? '+' : ''}${num(ddg, 2)} kcal/mol` : '';
+
+  wrap.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:4px;">
+      <span style="font-size:0.79rem;font-weight:700;color:var(--ink);">5-Term Prime MM-GBSA Energy Decomposition: <code>${esc(rec.Target_Symbol)} + ${esc(rec.Compound)}</code> <span class="meta-note">(ΔG_bind = ${num(rec.MMGBSA_dG_Bind_kcal_mol, 2)} kcal/mol${esc(ddgStr)})</span></span>
+      <button class="btn-subtle" style="height:23px;padding:0 8px;font-size:0.72rem;" onclick="openDockedPose3D('${escAttr(rec.Target_Symbol)}','${escAttr(rec.Compound)}')">Inspect 3D Pose &rarr;</button>
+    </div>
+    <svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">
+      ${ax.bg}
+      <line x1="${xZero.toFixed(1)}" y1="${padT}" x2="${xZero.toFixed(1)}" y2="${padT + ph}" stroke="#475569" stroke-width="1.2"/>
+      ${bars}
+      ${ax.frame}
+      <text x="${padL + 6}" y="18" font-size="9.5" fill="#5f6368">Glide SP = ${num(rec.Docking_Score_kcal_mol, 2)} kcal/mol · Emodel = ${num(rec.Glide_Emodel, 1)}${rec.Human_ATP5F1B_dG_Bind_kcal_mol !== null && rec.Human_ATP5F1B_dG_Bind_kcal_mol !== undefined ? ' · Human ATP5F1B ΔG = ' + num(rec.Human_ATP5F1B_dG_Bind_kcal_mol, 2) + ' kcal/mol' : ''}</text>
+    </svg>`;
+  attachSvgHud('mmgbsa-energy-decomp-wrap', `BPS_MMGBSA_Terms_${rec.Target_Symbol}_${rec.Compound}`, `MM-GBSA Energy Decomposition (${rec.Target_Symbol} + ${rec.Compound})`);
+}
+
 function renderSelectivityView() {
   const tf = document.getElementById('sel-target-filter').value;
   const allRows = (D.selectivity && D.selectivity.mmgbsa) ? D.selectivity.mmgbsa : [];
   const filt = allRows.filter(r => tf === 'ALL' ? true : r.Target_Symbol === tf);
 
-  // 2D Scatter: Bacterial MM-GBSA dG (X) vs Human ATP5F1B dG (Y)
+  // Pick active complex for 5-term decomposition
+  let activeRec = filt.find(r => `${r.Target_Symbol}::${r.Compound}` === activeMmgbsaKey) || filt[0] || allRows[0] || null;
+  if (activeRec) activeMmgbsaKey = `${activeRec.Target_Symbol}::${activeRec.Compound}`;
+
+  // 2D Calibrated Scatter: Bacterial MM-GBSA dG (X) vs Human ATP5F1B dG (Y)
   const pairs = allRows.filter(r => r.Target_Symbol !== 'ATP5F1B_human' && r.MMGBSA_dG_Bind_kcal_mol !== null && r.Human_ATP5F1B_dG_Bind_kcal_mol !== null && (tf === 'ALL' || r.Target_Symbol === tf));
   if (pairs.length) {
-    const W = 620, H = 338, padL = 56, padR = 22, padT = 32, padB = 40;
+    const W = 620, H = 352, padL = 58, padR = 22, padT = 26, padB = 42;
+    const pw = W - padL - padR, ph = H - padT - padB;
     const allDg = pairs.flatMap(r => [r.MMGBSA_dG_Bind_kcal_mol, r.Human_ATP5F1B_dG_Bind_kcal_mol]);
-    const mn = Math.min(...allDg, -75) - 3, mx = Math.max(...allDg, -10) + 3;
-    const sx = v => padL + ((v - mn) / (mx - mn)) * (W - padL - padR);
-    const sy = v => H - padB - ((v - mn) / (mx - mn)) * (H - padT - padB);
+    const mn = Math.floor((Math.min(...allDg, -75) - 4) / 10) * 10;
+    const mx = Math.ceil((Math.max(...allDg, -5) + 4) / 10) * 10;
+
+    const ax = buildSvgAxes({
+      padL, padT, pw, ph,
+      xMin: mn, xMax: mx, yMin: mn, yMax: mx,
+      xLabel: 'Bacterial Target Prime MM-GBSA ΔG_bind (kcal/mol; more negative = tighter)',
+      yLabel: 'Human ATP5F1B ΔG_bind (kcal/mol)'
+    });
+    const sx = ax.sx, sy = ax.sy;
+
+    // Shaded upper-left selective region (y >= x + 3) and lower-right off-target region (y < x)
+    const selPoly = `${sx(mn).toFixed(1)},${sy(mn + 3).toFixed(1)} ${sx(mn).toFixed(1)},${sy(mx).toFixed(1)} ${sx(mx - 3).toFixed(1)},${sy(mx).toFixed(1)}`;
+    const offPoly = `${sx(mn).toFixed(1)},${sy(mn).toFixed(1)} ${sx(mx).toFixed(1)},${sy(mn).toFixed(1)} ${sx(mx).toFixed(1)},${sy(mx).toFixed(1)}`;
+
+    let nSel = 0, nMod = 0, nOff = 0;
+    pairs.forEach(r => {
+      const d = r.ddG_Selectivity_vs_ATP5F1B || 0;
+      if (d >= 3) nSel++; else if (d >= 0) nMod++; else nOff++;
+    });
 
     const dots = pairs.map(r => {
       const ddg = r.ddG_Selectivity_vs_ATP5F1B || 0;
-      const col = ddg >= 3 ? '#137333' : (ddg >= 0 ? '#b06000' : '#c5221f');
-      return `<circle cx="${sx(r.MMGBSA_dG_Bind_kcal_mol).toFixed(1)}" cy="${sy(r.Human_ATP5F1B_dG_Bind_kcal_mol).toFixed(1)}" r="5.2" fill="${col}" fill-opacity="0.84" stroke="#ffffff" stroke-width="1" style="cursor:pointer;"
-        onclick="openDockedPose3D('${escAttr(r.Target_Symbol)}','${escAttr(r.Compound)}')"
-        onmousemove="showPlotTip(event,'${escAttr(r.Target_Symbol)} + ${escAttr(r.Compound)}',['Bacterial ΔG: ${num(r.MMGBSA_dG_Bind_kcal_mol,2)} kcal/mol · Human ATP5F1B ΔG: ${num(r.Human_ATP5F1B_dG_Bind_kcal_mol,2)}','ΔΔG Selectivity: ${ddg>=0?'+':''}${num(ddg,2)} kcal/mol (Click for 3D Pose)'])"
+      const col = ddg >= 3 ? '#137333' : (ddg >= 0 ? '#d97706' : '#c5221f');
+      const isAct = activeRec && r.Target_Symbol === activeRec.Target_Symbol && r.Compound === activeRec.Compound;
+      const cx = sx(r.MMGBSA_dG_Bind_kcal_mol), cy = sy(r.Human_ATP5F1B_dG_Bind_kcal_mol);
+      return `${isAct ? `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="9" fill="none" stroke="#111315" stroke-width="1.8"/>` : ''}<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${isAct ? '5.8' : '4.8'}" fill="${col}" fill-opacity="0.86" stroke="#ffffff" stroke-width="1" style="cursor:pointer;"
+        onclick="selectMmgbsaDecomp('${escAttr(r.Target_Symbol)}','${escAttr(r.Compound)}')"
+        ondblclick="openDockedPose3D('${escAttr(r.Target_Symbol)}','${escAttr(r.Compound)}')"
+        onmousemove="showPlotTip(event,'${escAttr(r.Target_Symbol)} + ${escAttr(r.Compound)}',['Bacterial ΔG: ${num(r.MMGBSA_dG_Bind_kcal_mol,2)} · Human ATP5F1B ΔG: ${num(r.Human_ATP5F1B_dG_Bind_kcal_mol,2)} kcal/mol','ΔΔG Selectivity: ${ddg>=0?'+':''}${num(ddg,2)} kcal/mol (Click for 5-term breakdown · Dbl-click for 3D)'])"
         onmouseleave="hidePlotTip()"/>`;
     }).join('');
 
+    // Non-colliding callout labels for top bacterial-selective complexes
+    const topCallouts = [...pairs].sort((a, b) => (b.ddG_Selectivity_vs_ATP5F1B || 0) - (a.ddG_Selectivity_vs_ATP5F1B || 0)).slice(0, 6);
+    const placedBoxes = [];
+    const calloutSvg = topCallouts.map(r => {
+      const cx = sx(r.MMGBSA_dG_Bind_kcal_mol), cy = sy(r.Human_ATP5F1B_dG_Bind_kcal_mol);
+      const txt = `${r.Target_Symbol}:${smartTrunc(r.Compound, 13)} (+${num(r.ddG_Selectivity_vs_ATP5F1B, 1)})`;
+      const tw = txt.length * 5.2 + 8;
+      const offsets = [[8, -8], [8, 12], [-tw - 6, -8], [-tw - 6, 12], [10, -20]];
+      for (const [dx, dy] of offsets) {
+        const lx = cx + dx, ly = cy + dy;
+        if (lx < padL + 3 || lx + tw > padL + pw - 3 || ly < padT + 11 || ly > padT + ph - 4) continue;
+        const box = [lx - 2, ly - 10, lx + tw, ly + 3];
+        if (!placedBoxes.some(b => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]))) {
+          placedBoxes.push(box);
+          return `<line x1="${cx.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${(lx + (dx < 0 ? tw - 2 : 2)).toFixed(1)}" y2="${(ly - 3).toFixed(1)}" stroke="#64748b" stroke-width="0.8"/>` +
+            `<rect x="${(lx - 2).toFixed(1)}" y="${(ly - 9.5).toFixed(1)}" width="${tw.toFixed(1)}" height="12" rx="2.5" fill="rgba(255,255,255,0.88)"/>` +
+            `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" font-size="8.8" font-weight="600" fill="#0f172a">${esc(txt)}</text>`;
+        }
+      }
+      return '';
+    }).join('');
+
     document.getElementById('mmgbsa-scatter-wrap').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">
-      <rect x="${padL}" y="${padT}" width="${W - padL - padR}" height="${H - padT - padB}" fill="#ffffff" stroke="#e2e8f0" rx="6"/>
-      <line x1="${sx(mn)}" y1="${sy(mn)}" x2="${sx(mx)}" y2="${sy(mx)}" stroke="#94a3b8" stroke-dasharray="4,3"/>
-      <line x1="${sx(mn)}" y1="${sy(mn + 3)}" x2="${sx(mx - 3)}" y2="${sy(mx)}" stroke="#137333" stroke-dasharray="3,3"/>
-      <text x="${padL + 10}" y="${padT + 17}" font-size="10" font-weight="600" fill="#137333">Upper-Left: Bacterial-Selective (&Delta;&Delta;G &ge; +3 kcal/mol)</text>
-      <text x="${(padL + W - padR) / 2}" y="${H - 8}" text-anchor="middle" font-size="10.8" font-weight="600" fill="#475569">Bacterial Prime MM-GBSA &Delta;G_bind (kcal/mol, more negative = stronger)</text>
-      <text x="16" y="${(padT + H - padB) / 2}" text-anchor="middle" font-size="10.8" font-weight="600" fill="#475569" transform="rotate(-90 16 ${(padT + H - padB) / 2})">Human ATP5F1B &Delta;G_bind</text>
+      ${ax.bg}
+      <polygon points="${selPoly}" fill="#137333" fill-opacity="0.065"/>
+      <polygon points="${offPoly}" fill="#c5221f" fill-opacity="0.045"/>
+      <line x1="${sx(mn).toFixed(1)}" y1="${sy(mn).toFixed(1)}" x2="${sx(mx).toFixed(1)}" y2="${sy(mx).toFixed(1)}" stroke="#64748b" stroke-width="1.1" stroke-dasharray="4,3"/>
+      <line x1="${sx(mn).toFixed(1)}" y1="${sy(mn + 3).toFixed(1)}" x2="${sx(mx - 3).toFixed(1)}" y2="${sy(mx).toFixed(1)}" stroke="#137333" stroke-width="1.2" stroke-dasharray="3,3"/>
+      <text x="${padL + 8}" y="${padT + 15}" font-size="9.6" font-weight="700" fill="#137333">Bacterial-Selective Window (ΔΔG_sel ≥ +3.0 kcal/mol)</text>
+      <text x="${padL + pw - 8}" y="${padT + ph - 8}" text-anchor="end" font-size="9.3" font-weight="600" fill="#c5221f">Human ATP5F1B Off-Target Zone (ΔΔG &lt; 0)</text>
       ${dots}
-    </svg>`;
+      ${calloutSvg}
+      ${ax.frame}
+    </svg>
+    <div class="plot-legend">
+      <span class="leg-item"><span class="leg-dot" style="background:#137333;"></span>Selective ΔΔG ≥ +3.0 (n=${nSel})</span>
+      <span class="leg-item"><span class="leg-dot" style="background:#d97706;"></span>Moderate 0..+3.0 (n=${nMod})</span>
+      <span class="leg-item"><span class="leg-dot" style="background:#c5221f;"></span>Off-target &lt; 0 (n=${nOff})</span>
+      <span class="leg-item"><span class="leg-line" style="border-top:1.5px dashed #137333;"></span>ΔΔG = +3.0</span>
+      <span class="meta-note" style="margin-left:auto;">Click point/row for 5-term energy breakdown</span>
+    </div>`;
     attachSvgHud('mmgbsa-scatter-wrap', 'BPS_MMGBSA_Human_ATP5F1B_Selectivity', 'Bacterial vs Human ATP5F1B MM-GBSA Selectivity');
   }
+
+  renderMmgbsaEnergyDecomp(activeRec);
 
   document.getElementById('mmgbsa-tbody').innerHTML = filt.map(r => {
     const cls = (r.Selectivity_Window || '').startsWith('Selective') ? 'pill-ok'
       : ((r.Selectivity_Window || '').startsWith('Moderate') ? 'pill-warn'
       : ((r.Selectivity_Window || '').startsWith('Off-target') ? 'pill-bad' : 'pill-neutral'));
-    return `<tr>
-      <td><button class="btn-subtle" style="height:23px;padding:0 7px;font-size:0.71rem;" onclick="openDockedPose3D('${escAttr(r.Target_Symbol)}','${escAttr(r.Compound)}')">Pose</button></td>
+    const isAct = activeRec && r.Target_Symbol === activeRec.Target_Symbol && r.Compound === activeRec.Compound;
+    return `<tr class="clickable" style="${isAct ? 'background:rgba(0,112,155,0.07);' : ''}" onclick="selectMmgbsaDecomp('${escAttr(r.Target_Symbol)}','${escAttr(r.Compound)}')">
+      <td><button class="btn-subtle" style="height:23px;padding:0 7px;font-size:0.71rem;" onclick="event.stopPropagation();openDockedPose3D('${escAttr(r.Target_Symbol)}','${escAttr(r.Compound)}')">Pose</button></td>
       <td><strong>${esc(r.Target_Symbol)}</strong></td>
       <td>${esc(r.Compound)}</td>
       <td class="mono" data-sort="${r.Docking_Score_kcal_mol ?? 0}">${num(r.Docking_Score_kcal_mol, 2)}</td>
@@ -580,42 +870,81 @@ function renderInteractiveScorecard() {
 
   const virOnly = document.getElementById('sc-vir-only').checked;
   const drugOnly = document.getElementById('sc-drug-only').checked;
-  const isDefault = (wHost === 1 && wEss === 1 && wVir === 1 && wCons === 1 && wAmr === 1);
+  const wObj = { host: wHost, ess: wEss, vir: wVir, cons: wCons, amr: wAmr };
 
   const scored = [];
   for (let i = 0; i < GENES.length; i++) {
     const g = GENES[i];
     if (virOnly && g.Is_Virulence !== 1) continue;
     if (drugOnly && !g.Druggable_Family) continue;
-    let sc = g.Target_Priority || 0;
-    if (!isDefault) {
-      const dHost = Math.max(0, Math.min(22, (g.host_log2FC || 0) * 3.2)) * (wHost - 1);
-      const dEss = (g.essential === 1 ? 10 : 0) * (wEss - 1);
-      const dVir = (g.Is_Virulence === 1 ? 12 : 0) * (wVir - 1);
-      const dCons = ((g.Conservation_breadth || 0) * 2.5) * (wCons - 1);
-      const dAmr = -(g.Is_AMR === 1 ? 10 : 0) * (wAmr - 1);
-      sc = Math.max(0, Math.min(100, sc + dHost + dEss + dVir + dCons + dAmr));
-    }
-    const tier = isDefault ? (g.Target_Tier || 'Low') : (sc >= 65 ? 'Top' : (sc >= 50 ? 'Strong' : (sc >= 35 ? 'Moderate' : 'Low')));
-    scored.push({ g, sc, tier });
+    const bd = computeScorecardBreakdown(g, wObj);
+    scored.push({ g, sc: bd.total, tier: bd.tier, bd });
   }
   scored.sort((a, b) => b.sc - a.sc);
   lastRankedScorecard = scored;
 
   const top20 = scored.slice(0, 20);
-  const bH = 20, lW = 145, W = 540, H = top20.length * bH + 22;
+  const maxSc = Math.max(100, Math.ceil(Math.max(...top20.map(x => x.sc), 90) / 10) * 10);
+  const bH = 19.5, padL = 132, padR = 46, padT = 22, padB = 36;
+  const W = 580, H = padT + top20.length * bH + padB;
+  const pw = W - padL - padR, ph = top20.length * bH;
+
+  const ax = buildSvgAxes({
+    padL, padT, pw, ph,
+    xMin: 0, xMax: maxSc, yMin: 0, yMax: top20.length,
+    xTicks: [0, 20, 40, 45, 65, 80, 100].filter(v => v <= maxSc),
+    yTicks: [],
+    xLabel: 'Integrated Target Priority Score (9-Component Multi-Evidence Breakdown)'
+  });
+
+  const x45 = ax.sx(45), x65 = ax.sx(65);
   const bars = top20.map((x, i) => {
-    const y = 8 + i * bH;
-    const w = Math.max(4, (x.sc / 100) * 330);
-    const col = x.tier === 'Top' ? '#c5221f' : (x.tier === 'Strong' ? '#00709b' : '#0d9488');
-    return `<g style="cursor:pointer;" onclick="jumpToGene('${escAttr(x.g.Gene)}')">
-      <text x="${lW - 8}" y="${y + 13}" text-anchor="end" font-size="10.2" font-weight="600" fill="#202124">${esc((x.g.Symbol || x.g.Gene).slice(0, 18))}</text>
-      <rect x="${lW}" y="${y + 2}" width="${w.toFixed(1)}" height="13" rx="3" fill="${col}"/>
-      <text x="${(lW + w + 6).toFixed(1)}" y="${y + 13}" font-size="10" font-family="monospace" fill="#202124">${x.sc.toFixed(1)}</text>
+    const y = padT + i * bH;
+    const bd = x.bd;
+    const posSum = SC_COMP_META.reduce((acc, m) => acc + Math.max(0, bd[m.key] || 0), 0) || 1;
+    const scaleFactor = x.sc / posSum;
+    let curX = padL;
+    const tipLines = SC_COMP_META
+      .filter(m => (bd[m.key] || 0) > 0.05)
+      .map(m => `${m.label}: +${(bd[m.key] || 0).toFixed(1)}`);
+    if (bd.p_amr < 0) tipLines.push(`CARD AMR Penalty: ${bd.p_amr.toFixed(1)}`);
+
+    const segs = SC_COMP_META.map(m => {
+      const rawV = Math.max(0, bd[m.key] || 0);
+      if (rawV <= 0.02) return '';
+      const segW = ((rawV * scaleFactor) / maxSc) * pw;
+      const sx0 = curX;
+      curX += segW;
+      return `<rect x="${sx0.toFixed(1)}" y="${(y + 3).toFixed(1)}" width="${Math.max(0.8, segW).toFixed(1)}" height="13" fill="${m.color}" fill-opacity="0.90"/>`;
+    }).join('');
+
+    const amrTick = bd.p_amr < 0
+      ? `<rect x="${curX.toFixed(1)}" y="${(y + 3).toFixed(1)}" width="${Math.min(18, (Math.abs(bd.p_amr) / maxSc) * pw).toFixed(1)}" height="13" fill="none" stroke="#111315" stroke-width="1" stroke-dasharray="2,1.5"/>`
+      : '';
+
+    return `<g style="cursor:pointer;" onclick="jumpToGene('${escAttr(x.g.Gene)}')" onmousemove="showPlotTip(event,'#${i + 1} ${escAttr(x.g.Symbol || x.g.Gene)} (${escAttr(x.g.Gene)}) — Score ${x.sc.toFixed(1)} (${escAttr(x.tier)})',${JSON.stringify(tipLines.slice(0, 5)).replace(/"/g, '&quot;')})" onmouseleave="hidePlotTip()">
+      <text x="${padL - 7}" y="${(y + 13).toFixed(1)}" text-anchor="end" font-size="9.8" font-weight="600" fill="#202124">${esc((x.g.Symbol || x.g.Gene).slice(0, 17))}</text>
+      ${segs}
+      ${amrTick}
+      <text x="${(curX + 5).toFixed(1)}" y="${(y + 13).toFixed(1)}" font-size="9.4" font-family="monospace" font-weight="700" fill="#0f172a">${x.sc.toFixed(1)}</text>
     </g>`;
   }).join('');
-  document.getElementById('sc-top-bars-wrap').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">${bars}</svg>`;
-  attachSvgHud('sc-top-bars-wrap', 'BPS_Top20_Target_Scorecard', 'Top 20 Prioritized Antibacterial & Anti-Virulence Targets');
+
+  const legItems = SC_COMP_META.map(m =>
+    `<span class="leg-item"><span class="leg-box" style="background:${m.color};"></span>${esc(m.label)} (${m.max})</span>`
+  ).join('') + `<span class="leg-item"><span class="leg-box" style="background:#fff;border:1.2px dashed #111315;"></span>AMR Penalty (−10)</span>`;
+
+  document.getElementById('sc-top-bars-wrap').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">
+    ${ax.bg}
+    <line x1="${x45.toFixed(1)}" y1="${padT}" x2="${x45.toFixed(1)}" y2="${padT + ph}" stroke="#00709b" stroke-width="1.1" stroke-dasharray="3,3"/>
+    <text x="${(x45 + 3).toFixed(1)}" y="${padT - 5}" font-size="8.8" font-weight="600" fill="#00709b">Strong (&gt;45)</text>
+    <line x1="${x65.toFixed(1)}" y1="${padT}" x2="${x65.toFixed(1)}" y2="${padT + ph}" stroke="#c5221f" stroke-width="1.1" stroke-dasharray="3,3"/>
+    <text x="${(x65 + 3).toFixed(1)}" y="${padT - 5}" font-size="8.8" font-weight="700" fill="#c5221f">Top (&gt;65)</text>
+    ${bars}
+    ${ax.frame}
+  </svg>
+  <div class="plot-legend">${legItems}</div>`;
+  attachSvgHud('sc-top-bars-wrap', 'BPS_Top20_Target_Scorecard', 'Top 20 Prioritized Antibacterial & Anti-Virulence Targets (9-Component Breakdown)');
 
   document.getElementById('sc-ranked-tbody').innerHTML = scored.slice(0, 180).map((x, idx) => `<tr class="clickable" onclick="jumpToGene('${escAttr(x.g.Gene)}')">
     <td class="mono">${idx + 1}</td>
@@ -652,26 +981,65 @@ function renderQsarSaliMmpa() {
   (qsar.tukey_tiers || []).filter(t => t.Target === ep).forEach(t => { tukey[t.Model_Key] = t.Tier; });
 
   if (preds.length) {
-    const W = 560, H = 298, padL = 52, padR = 20, padT = 32, padB = 38;
+    const W = 560, H = 316, padL = 56, padR = 20, padT = 26, padB = 40;
+    const pw = W - padL - padR, ph = H - padT - padB;
     const vals = preds.flatMap(p => [p.Actual, p.Predicted]);
-    const mn = Math.min(...vals) - 0.3, mx = Math.max(...vals) + 0.3;
-    const sx = v => padL + ((v - mn) / (mx - mn || 1)) * (W - padL - padR);
-    const sy = v => H - padB - ((v - mn) / (mx - mn || 1)) * (H - padT - padB);
+    const mn = Math.floor((Math.min(...vals) - 0.35) * 2) / 2;
+    const mx = Math.ceil((Math.max(...vals) + 0.35) * 2) / 2;
+
+    const ax = buildSvgAxes({
+      padL, padT, pw, ph,
+      xMin: mn, xMax: mx, yMin: mn, yMax: mx,
+      xLabel: `Experimental ${ep} (−log₁₀ M)`,
+      yLabel: `Predicted ${ep} (−log₁₀ M)`
+    });
+    const sx = ax.sx, sy = ax.sy;
+    const clampV = v => Math.max(mn, Math.min(mx, v));
+    const bandPoly = (delta) => {
+      const pts = [
+        [mn, clampV(mn + delta)],
+        [mx - delta > mn ? mx - delta : mn, mx],
+        [mx, mx],
+        [mx, clampV(mx - delta)],
+        [mn + delta < mx ? mn + delta : mx, mn],
+        [mn, mn],
+      ];
+      return pts.map(([x, y]) => `${sx(x).toFixed(1)},${sy(y).toFixed(1)}`).join(' ');
+    };
+
+    let nHold = 0, nOof = 0;
     const dots = preds.map(p => {
       const isHoldout = String(p.Split || '').toLowerCase().includes('test') || String(p.Split || '').toLowerCase().includes('scaf');
+      if (isHoldout) nHold++; else nOof++;
       const col = isHoldout ? '#c5221f' : '#00709b';
-      return `<circle cx="${sx(p.Actual).toFixed(1)}" cy="${sy(p.Predicted).toFixed(1)}" r="4" fill="${col}" fill-opacity="0.78" stroke="#ffffff" stroke-width="0.7"
-        onmousemove="showPlotTip(event,'${escAttr(p.Compound_ID)} (${escAttr(p.Split)})',['Experimental: ${num(p.Actual,2)} · Predicted: ${num(p.Predicted,2)}','Residual: ${num(p.Residual,2)} · Model: ${escAttr(p.Best_Model || '')}'])"
+      return `<circle cx="${sx(p.Actual).toFixed(1)}" cy="${sy(p.Predicted).toFixed(1)}" r="${isHoldout ? '4.5' : '3.9'}" fill="${col}" fill-opacity="0.80" stroke="#ffffff" stroke-width="0.8"
+        onmousemove="showPlotTip(event,'${escAttr(p.Compound_ID)} (${escAttr(p.Split)})',['Experimental: ${num(p.Actual,2)} · Predicted: ${num(p.Predicted,2)} (−log₁₀ M)','Residual: ${num(p.Residual,2)} · Model: ${escAttr(p.Best_Model || '')}'])"
         onmouseleave="hidePlotTip()"/>`;
     }).join('');
+
+    const bestB = bench[0] || {};
+    const statsBadge = `<g>
+      <rect x="${padL + 8}" y="${padT + 8}" width="214" height="50" rx="5" fill="rgba(255,255,255,0.92)" stroke="#cbd5e1" stroke-width="0.9"/>
+      <text x="${padL + 15}" y="${padT + 22}" font-size="9.5" font-weight="700" fill="#0f172a">Best Tier-A: ${esc(smartTrunc(`${bestB.Feature_Set || ''} ${bestB.Model || ''}`.trim(), 24))}</text>
+      <text x="${padL + 15}" y="${padT + 35}" font-size="9.1" font-family="monospace" fill="#334155">CV R² = ${num(bestB.Train_CV_R2, 3)} · Scaf R² = ${num(bestB.Test_R2, 3)}</text>
+      <text x="${padL + 15}" y="${padT + 48}" font-size="9.1" font-family="monospace" fill="#475569">Test RMSE = ${num(bestB.Test_RMSE, 3)} log · n = ${preds.length}</text>
+    </g>`;
+
     document.getElementById('qsar-parity-wrap').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">
-      <rect x="${padL}" y="${padT}" width="${W - padL - padR}" height="${H - padT - padB}" fill="#ffffff" stroke="#e2e8f0" rx="6"/>
-      <line x1="${sx(mn)}" y1="${sy(mn)}" x2="${sx(mx)}" y2="${sy(mx)}" stroke="#64748b" stroke-dasharray="4,3"/>
-      <text x="${padL + 10}" y="${padT + 16}" font-size="10" fill="#475569"><tspan fill="#00709b" font-weight="700">&#9679;</tspan> Nested-CV OOF &nbsp; <tspan fill="#c5221f" font-weight="700">&#9679;</tspan> Bemis-Murcko Scaffold Holdout</text>
-      <text x="${(padL + W - padR) / 2}" y="${H - 7}" text-anchor="middle" font-size="11" font-weight="600" fill="#475569">Experimental ${esc(ep)} (&minus;log₁₀ M)</text>
-      <text x="15" y="${(padT + H - padB) / 2}" text-anchor="middle" font-size="11" font-weight="600" fill="#475569" transform="rotate(-90 15 ${(padT + H - padB) / 2})">Predicted ${esc(ep)}</text>
+      ${ax.bg}
+      <polygon points="${bandPoly(1.0)}" fill="#00709b" fill-opacity="0.045"/>
+      <polygon points="${bandPoly(0.5)}" fill="#137333" fill-opacity="0.075"/>
+      <line x1="${sx(mn).toFixed(1)}" y1="${sy(mn).toFixed(1)}" x2="${sx(mx).toFixed(1)}" y2="${sy(mx).toFixed(1)}" stroke="#475569" stroke-width="1.2" stroke-dasharray="4,3"/>
       ${dots}
-    </svg>`;
+      ${statsBadge}
+      ${ax.frame}
+    </svg>
+    <div class="plot-legend">
+      <span class="leg-item"><span class="leg-dot" style="background:#00709b;"></span>Nested-CV OOF (n=${nOof})</span>
+      <span class="leg-item"><span class="leg-dot" style="background:#c5221f;"></span>Bemis-Murcko Scaffold Holdout (n=${nHold})</span>
+      <span class="leg-item"><span class="leg-box" style="background:rgba(19,115,51,0.22);"></span>±0.5 log band</span>
+      <span class="leg-item"><span class="leg-box" style="background:rgba(0,112,155,0.14);"></span>±1.0 log band</span>
+    </div>`;
     attachSvgHud('qsar-parity-wrap', `BPS_QSAR_Parity_${ep}`, `QSAR Parity (${ep})`);
   }
 
@@ -785,6 +1153,161 @@ function renderPdbCatalogue() {
    TAB 6: 2D RDKIT DRUG GALLERY, CLINICALTRIALS, HOST HDT & EXACT ORA
    ============================================================================ */
 let activeDrugName = 'Ceftazidime';
+let clinMatrixMode = 'mpo';
+
+function renderCnsMpoScatter() {
+  const clin = D.clinical || {};
+  const mc = clin.medchem || [];
+  const wrap = document.getElementById('cns-mpo-svg-wrap');
+  if (!wrap || !mc.length) return;
+
+  const W = 540, H = 268, padL = 50, padR = 20, padT = 22, padB = 38;
+  const pw = W - padL - padR, ph = H - padT - padB;
+  const ax = buildSvgAxes({
+    padL, padT, pw, ph,
+    xMin: 0, xMax: 300, yMin: 0, yMax: 6.0,
+    xTicks: [0, 50, 90, 150, 200, 250, 300],
+    yTicks: [0, 1, 2, 3, 4, 5, 6],
+    xLabel: 'Topological Polar Surface Area (TPSA, Å²)',
+    yLabel: 'Pfizer CNS MPO (0–6)'
+  });
+  const sx = ax.sx, sy = ax.sy;
+  const x90 = sx(90), y4 = sy(4.0);
+
+  let nMpo4 = 0, nEntry = 0;
+  mc.forEach(r => {
+    if ((r.CNS_MPO || 0) >= 4) nMpo4++;
+    if (r.gram_neg_entry_favorable) nEntry++;
+  });
+
+  const pts = mc.map(r => {
+    const col = (r.CNS_MPO || 0) >= 4 ? '#137333' : (r.gram_neg_entry_favorable ? '#00709b' : '#d97706');
+    const isSel = String(r.compound || '').toLowerCase() === String(activeDrugName || '').toLowerCase();
+    const cx = sx(Math.min(300, Math.max(0, r.TPSA || 0)));
+    const cy = sy(Math.min(6, Math.max(0, r.CNS_MPO || 0)));
+    return `${isSel ? `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="9" fill="none" stroke="#111315" stroke-width="1.8"/>` : ''}<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${isSel ? '5.8' : '4.8'}" fill="${col}" fill-opacity="0.88" stroke="#ffffff" stroke-width="1" style="cursor:pointer;"
+      onclick="selectClinicalDrug('${escAttr(r.compound)}')"
+      onmousemove="showPlotTip(event,'${escAttr(String(r.compound || '').replace(/_/g, ' '))} (${escAttr(r.category)})',['Pfizer CNS MPO: ${num(r.CNS_MPO,2)} · TPSA: ${num(r.TPSA,1)} Å² · cLogP: ${num(r.cLogP,2)}','Gram-negative eNTRY: ${r.gram_neg_entry_favorable ? 'Favorable' : 'Standard'} · MW: ${num(r.MW,1)} Da'])"
+      onmouseleave="hidePlotTip()"/>`;
+  }).join('');
+
+  // Non-colliding callouts for key reference melioidosis & active drugs
+  const wantNames = new Set(['Sulfamethoxazole', 'Trimethoprim', 'Doxycycline', 'Meropenem', 'Ceftazidime', 'Chloramphenicol', 'Fosfomycin', activeDrugName]);
+  const calloutCands = mc.filter(r => wantNames.has(r.compound));
+  const placed = [];
+  const callouts = calloutCands.map(r => {
+    const cx = sx(Math.min(300, Math.max(0, r.TPSA || 0)));
+    const cy = sy(Math.min(6, Math.max(0, r.CNS_MPO || 0)));
+    const lbl = smartTrunc(String(r.compound || '').replace(/_/g, ' '), 15);
+    const tw = lbl.length * 5.2 + 6;
+    const isSel = String(r.compound || '').toLowerCase() === String(activeDrugName || '').toLowerCase();
+    const offsets = [[7, -7], [7, 12], [-tw - 6, -7], [-tw - 6, 12], [8, -18]];
+    for (const [dx, dy] of offsets) {
+      const lx = cx + dx, ly = cy + dy;
+      if (lx < padL + 3 || lx + tw > padL + pw - 3 || ly < padT + 10 || ly > padT + ph - 3) continue;
+      const box = [lx - 2, ly - 10, lx + tw, ly + 2];
+      if (!placed.some(b => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]))) {
+        placed.push(box);
+        return `<rect x="${(lx - 2).toFixed(1)}" y="${(ly - 9.5).toFixed(1)}" width="${tw.toFixed(1)}" height="11.5" rx="2.5" fill="rgba(255,255,255,0.88)"/>` +
+          `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" font-size="8.8" font-weight="${isSel ? '700' : '600'}" fill="${isSel ? '#c5221f' : '#1e293b'}">${esc(lbl)}</text>`;
+      }
+    }
+    return '';
+  }).join('');
+
+  wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">
+    ${ax.bg}
+    <rect x="${padL}" y="${padT}" width="${(x90 - padL).toFixed(1)}" height="${(y4 - padT).toFixed(1)}" fill="#137333" fill-opacity="0.07"/>
+    <line x1="${padL}" y1="${y4.toFixed(1)}" x2="${padL + pw}" y2="${y4.toFixed(1)}" stroke="#137333" stroke-width="1.2" stroke-dasharray="4,3"/>
+    <line x1="${x90.toFixed(1)}" y1="${padT}" x2="${x90.toFixed(1)}" y2="${padT + ph}" stroke="#00709b" stroke-width="1" stroke-dasharray="3,3"/>
+    <text x="${padL + pw - 6}" y="${(y4 + 11.5).toFixed(1)}" text-anchor="end" font-size="8.9" font-weight="700" fill="#137333">BBB Threshold (CNS MPO ≥ 4.0)</text>
+    <text x="${(x90 + 4).toFixed(1)}" y="${padT + ph - 7}" font-size="8.8" font-weight="600" fill="#00709b">TPSA ≤ 90 Å²</text>
+    ${pts}
+    ${callouts}
+    ${ax.frame}
+  </svg>
+  <div class="plot-legend">
+    <span class="leg-item"><span class="leg-dot" style="background:#137333;"></span>BBB Favorable CNS MPO ≥ 4.0 (n=${nMpo4})</span>
+    <span class="leg-item"><span class="leg-dot" style="background:#00709b;"></span>Gram-Neg eNTRY+ (n=${nEntry})</span>
+    <span class="leg-item"><span class="leg-dot" style="background:#d97706;"></span>Peripheral / Standard</span>
+  </div>`;
+  attachSvgHud('cns-mpo-svg-wrap', 'BPS_NeuroMelioidosis_CNS_MPO', 'Neuro-Melioidosis BBB CNS MPO vs TPSA');
+}
+
+function renderClinMatrixMode(mode, btn) {
+  if (mode) clinMatrixMode = mode;
+  if (btn && btn.parentElement) {
+    btn.parentElement.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  const box = document.getElementById('clin-bottom-matrix-wrap');
+  if (!box) return;
+  const clin = D.clinical || {};
+
+  if (clinMatrixMode === 'mic') {
+    const mics = clin.whole_cell_mics || [];
+    box.innerHTML = `<table id="clin-mic-tbl">
+      <thead>
+        <tr>
+          <th class="sortable" onclick="sortTableBy('clin-mic-tbl',0,'str')">Compound / ChEMBL ID</th>
+          <th class="sortable" onclick="sortTableBy('clin-mic-tbl',1,'str')">Endpoint</th>
+          <th class="sortable" onclick="sortTableBy('clin-mic-tbl',2,'num')">Susceptibility Value</th>
+          <th>Assay / <i>B. pseudomallei</i> Strain Context</th>
+          <th class="sortable" onclick="sortTableBy('clin-mic-tbl',4,'num')">Year</th>
+          <th>PubMed</th>
+        </tr>
+      </thead>
+      <tbody>${mics.map(r => `<tr>
+        <td><strong>${esc(r.compound_name || r.molecule_chembl_id)}</strong>${r.compound_name && r.molecule_chembl_id ? ` <span class="mono meta-note">(${esc(r.molecule_chembl_id)})</span>` : ''}</td>
+        <td class="mono">${esc(r.standard_type)}</td>
+        <td class="mono" data-sort="${r.standard_value ?? 999999}"><strong>${esc(r.standard_relation || '=')} ${esc(r.standard_value)} ${esc(r.standard_units || '')}</strong></td>
+        <td style="font-size:0.74rem;">${esc(smartTrunc(r.assay_description || 'Organism whole-cell susceptibility assay', 92))}</td>
+        <td class="mono" data-sort="${r.document_year || 0}">${esc(r.document_year || '—')}</td>
+        <td class="mono">${r.pubmed_id ? `<a href="https://pubmed.ncbi.nlm.nih.gov/${encodeURIComponent(r.pubmed_id)}/" target="_blank" rel="noopener">${esc(r.pubmed_id)}</a>` : '—'}</td>
+      </tr>`).join('')}</tbody>
+    </table>`;
+    return;
+  }
+
+  const mc = clin.medchem || [];
+  const qpMap = new Map((clin.qikprop || []).map(q => [String(q.compound || '').toLowerCase(), q]));
+  box.innerHTML = `<table id="clin-mpo-tbl">
+    <thead>
+      <tr>
+        <th class="sortable" onclick="sortTableBy('clin-mpo-tbl',0,'str')">Compound</th>
+        <th class="sortable" onclick="sortTableBy('clin-mpo-tbl',1,'str')">Category</th>
+        <th class="sortable" onclick="sortTableBy('clin-mpo-tbl',2,'num')">CNS MPO</th>
+        <th>eNTRY</th>
+        <th class="sortable" onclick="sortTableBy('clin-mpo-tbl',4,'num')">MW</th>
+        <th class="sortable" onclick="sortTableBy('clin-mpo-tbl',5,'num')">cLogP</th>
+        <th class="sortable" onclick="sortTableBy('clin-mpo-tbl',6,'num')">TPSA (&Aring;&sup2;)</th>
+        <th>Charge pH7.4</th>
+        <th class="sortable" onclick="sortTableBy('clin-mpo-tbl',8,'num')">QikProp #stars</th>
+        <th class="sortable" onclick="sortTableBy('clin-mpo-tbl',9,'num')">QPlogBB</th>
+        <th class="sortable" onclick="sortTableBy('clin-mpo-tbl',10,'num')">Oral Abs %</th>
+        <th>Alerts</th>
+      </tr>
+    </thead>
+    <tbody>${mc.map(r => {
+      const qp = qpMap.get(String(r.compound || '').toLowerCase());
+      const alerts = [r.PAINS_alerts && r.PAINS_alerts !== 'None' ? `PAINS:${r.PAINS_alerts}` : '', r.Brenk_alerts && r.Brenk_alerts !== 'None' ? `Brenk:${r.Brenk_alerts}` : ''].filter(Boolean).join('; ') || 'Clean';
+      return `<tr class="clickable" onclick="selectClinicalDrug('${escAttr(r.compound)}')">
+        <td><strong>${esc(String(r.compound || '').replace(/_/g, ' '))}</strong></td>
+        <td style="font-size:0.74rem;">${esc(r.category)}</td>
+        <td class="mono" data-sort="${r.CNS_MPO ?? -1}"><span class="pill ${(r.CNS_MPO||0)>=4?'pill-ok':'pill-neutral'}">${num(r.CNS_MPO, 2)}</span></td>
+        <td>${r.gram_neg_entry_favorable ? '<span class="pill pill-info">eNTRY+</span>' : '<span class="meta-note">Std</span>'}</td>
+        <td class="mono" data-sort="${r.MW ?? 0}">${num(r.MW, 1)}</td>
+        <td class="mono" data-sort="${r.cLogP ?? 0}">${num(r.cLogP, 2)}</td>
+        <td class="mono" data-sort="${r.TPSA ?? 0}">${num(r.TPSA, 1)}</td>
+        <td class="mono">${r.pH74_formal_charge ?? '—'}${r.is_zwitterion ? ' (zwit)' : ''}</td>
+        <td class="mono" data-sort="${qp ? (qp.qikprop_stars ?? 99) : 99}">${qp ? qp.qikprop_stars : '—'}</td>
+        <td class="mono" data-sort="${qp ? (qp.QPlogBB_CNS ?? -99) : -99}">${qp ? num(qp.QPlogBB_CNS, 2) : '—'}</td>
+        <td class="mono" data-sort="${qp ? (qp.Pct_Human_Oral_Absorption ?? -1) : -1}">${qp ? num(qp.Pct_Human_Oral_Absorption, 0) + '%' : '—'}</td>
+        <td style="font-size:0.72rem;">${esc(smartTrunc(alerts, 28))}</td>
+      </tr>`;
+    }).join('')}</tbody>
+  </table>`;
+}
 
 function renderClinicalMedchem() {
   const clin = D.clinical || {};
@@ -800,7 +1323,7 @@ function renderClinicalMedchem() {
   document.getElementById('chem-gallery-grid').innerHTML = filt.map(r => {
     const svg = CHEM2D[r.compound] || '<span class="meta-note">2D Structure</span>';
     const isAct = r.compound === activeDrugName;
-    return `<div class="chem-card${isAct ? ' active' : ''}" onclick="selectClinicalDrug('${escAttr(r.compound)}')">
+    return `<div class="chem-card${isAct ? ' active' : ''}" data-cmpd="${escAttr(r.compound)}" onclick="selectClinicalDrug('${escAttr(r.compound)}')">
       <div>
         <div class="chem-svg-box">${svg}</div>
         <div style="font-weight:700;font-size:0.84rem;margin-bottom:2px;">${esc(String(r.compound || '').replace(/_/g, ' '))}</div>
@@ -815,37 +1338,17 @@ function renderClinicalMedchem() {
   }).join('');
 
   selectClinicalDrug(activeDrugName, true);
-
-  // TPSA vs CNS MPO scatter
-  const W = 540, H = 240, padL = 48, padR = 20, padT = 30, padB = 34;
-  const sx = v => padL + (Math.min(310, Math.max(0, v)) / 310) * (W - padL - padR);
-  const sy = v => H - padB - (Math.min(6, Math.max(0, v)) / 6) * (H - padT - padB);
-  const y4 = sy(4.0);
-  const pts = mc.map(r => {
-    const col = (r.CNS_MPO || 0) >= 4 ? '#137333' : (r.gram_neg_entry_favorable ? '#00709b' : '#b06000');
-    const isSel = r.compound === activeDrugName;
-    return `<circle cx="${sx(r.TPSA || 0).toFixed(1)}" cy="${sy(r.CNS_MPO || 0).toFixed(1)}" r="${isSel ? '6.8' : '4.8'}" fill="${col}" fill-opacity="0.86" stroke="${isSel ? '#111315' : '#ffffff'}" stroke-width="${isSel ? '2' : '1'}" style="cursor:pointer;"
-      onclick="selectClinicalDrug('${escAttr(r.compound)}')"
-      onmousemove="showPlotTip(event,'${escAttr(r.compound)} (${escAttr(r.category)})',['Pfizer CNS MPO: ${num(r.CNS_MPO,2)} · TPSA: ${num(r.TPSA,1)} Å² · cLogP: ${num(r.cLogP,2)}','Gram-negative eNTRY: ${r.gram_neg_entry_favorable ? 'Favorable' : 'Standard'}'])"
-      onmouseleave="hidePlotTip()"/>`;
-  }).join('');
-  document.getElementById('cns-mpo-svg-wrap').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">
-    <rect x="${padL}" y="${padT}" width="${W - padL - padR}" height="${H - padT - padB}" fill="#ffffff" stroke="#e2e8f0" rx="6"/>
-    <line x1="${padL}" y1="${y4.toFixed(1)}" x2="${W - padR}" y2="${y4.toFixed(1)}" stroke="#137333" stroke-dasharray="4,3"/>
-    <text x="${W - padR - 6}" y="${(y4 - 5).toFixed(1)}" text-anchor="end" font-size="9.5" font-weight="600" fill="#137333">Neuro-Melioidosis BBB Threshold (CNS MPO &ge; 4.0)</text>
-    <text x="${(padL + W - padR) / 2}" y="${H - 7}" text-anchor="middle" font-size="10.5" font-weight="600" fill="#475569">Topological Polar Surface Area (TPSA, &Aring;&sup2;)</text>
-    <text x="15" y="${(padT + H - padB) / 2}" text-anchor="middle" font-size="10.5" font-weight="600" fill="#475569" transform="rotate(-90 15 ${(padT + H - padB) / 2})">CNS MPO (0–6)</text>
-    ${pts}
-  </svg>`;
-  attachSvgHud('cns-mpo-svg-wrap', 'BPS_NeuroMelioidosis_CNS_MPO', 'Neuro-Melioidosis BBB CNS MPO vs TPSA');
+  renderCnsMpoScatter();
+  renderClinMatrixMode();
 }
 
 function selectClinicalDrug(cmpdName, skipGalleryRefresh = false) {
   activeDrugName = cmpdName;
   if (!skipGalleryRefresh) {
     document.querySelectorAll('#chem-gallery-grid .chem-card').forEach(el => {
-      el.classList.toggle('active', el.textContent.includes(cmpdName));
+      el.classList.toggle('active', (el.getAttribute('data-cmpd') || '').toLowerCase() === String(cmpdName || '').toLowerCase());
     });
+    renderCnsMpoScatter();
   }
   const clin = D.clinical || {};
   const m = (clin.medchem || []).find(x => x.compound.toLowerCase() === cmpdName.toLowerCase()) || {};
@@ -938,17 +1441,58 @@ function renderHostHdtView() {
 
   const mTop = (host.mouse_top || []).slice(0, 18);
   if (mTop.length) {
-    const maxV = Math.max(...mTop.map(x => x.mean_TPM || 1), 10);
-    const bH = 19, lW = 95, W = 520, H = mTop.length * bH + 16;
+    const allRepVals = mTop.flatMap(x => [x.mean_TPM || 0, ...(Array.isArray(x.reps) ? x.reps.filter(v => v !== null && v !== undefined) : [])]);
+    const maxV = Math.ceil((Math.max(...allRepVals, 100) * 1.12) / 500) * 500;
+    const bH = 20, padL = 94, padR = 56, padT = 24, padB = 36;
+    const W = 560, H = padT + mTop.length * bH + padB;
+    const pw = W - padL - padR, ph = mTop.length * bH;
+
+    const ax = buildSvgAxes({
+      padL, padT, pw, ph,
+      xMin: 0, xMax: maxV, yMin: 0, yMax: mTop.length,
+      yTicks: [],
+      xLabel: 'Infected Mouse Tissue Expression (TPM across n = 4 runs: ERR7428441–ERR7428444)'
+    });
+    const sx = ax.sx;
+
     const bars = mTop.map((x, i) => {
-      const y = 6 + i * bH;
-      const w = Math.max(4, ((x.mean_TPM || 0) / maxV) * 340);
+      const y = padT + i * bH;
+      const cy = y + 9.5;
+      const meanX = sx(x.mean_TPM || 0);
+      const w = Math.max(3, meanX - padL);
       const col = x.immune ? '#c5221f' : '#00709b';
-      return `<text x="${lW - 8}" y="${y + 13}" text-anchor="end" font-size="10.2" font-weight="600" fill="#202124">${esc(x.Symbol)}</text>
-        <rect x="${lW}" y="${y + 2}" width="${w.toFixed(1)}" height="13" rx="3" fill="${col}"/>
-        <text x="${(lW + w + 6).toFixed(1)}" y="${y + 13}" font-size="9.8" font-family="monospace" fill="#202124">${Math.round(x.mean_TPM)} TPM</text>`;
+      const reps = Array.isArray(x.reps) ? x.reps.filter(v => v !== null && v !== undefined) : [];
+      const rMin = reps.length ? Math.min(...reps) : (x.mean_TPM || 0);
+      const rMax = reps.length ? Math.max(...reps) : (x.mean_TPM || 0);
+      const repDots = reps.map((rv, ri) => {
+        const rx = sx(rv);
+        const jitY = cy + (ri - 1.5) * 1.7;
+        return `<circle cx="${rx.toFixed(1)}" cy="${jitY.toFixed(1)}" r="2.3" fill="#111315" fill-opacity="0.72" stroke="#ffffff" stroke-width="0.6"/>`;
+      }).join('');
+      const rangeWhisker = reps.length >= 2
+        ? `<line x1="${sx(rMin).toFixed(1)}" y1="${cy.toFixed(1)}" x2="${sx(rMax).toFixed(1)}" y2="${cy.toFixed(1)}" stroke="#1e293b" stroke-width="1.1"/>`
+        : '';
+      const lblAnchorX = Math.max(meanX, sx(rMax)) + 5;
+      const repTip = reps.length ? `Replicates: ${reps.map(v => Math.round(v)).join(', ')} TPM` : '';
+      return `<g onmousemove="showPlotTip(event,'Mouse ${escAttr(x.Symbol)} (${escAttr(x.Gene_ENS || '')})',['Mean: ${num(x.mean_TPM,1)} TPM (${x.immune ? 'Innate Immune / Nutritional Immunity' : 'Host Tissue Transcript'})','${escAttr(repTip)}'])" onmouseleave="hidePlotTip()">
+        <text x="${padL - 8}" y="${(cy + 3.5).toFixed(1)}" text-anchor="end" font-size="10" font-weight="600" fill="#202124">${esc(x.Symbol)}</text>
+        <rect x="${padL}" y="${(cy - 6).toFixed(1)}" width="${w.toFixed(1)}" height="12" rx="2.5" fill="${col}" fill-opacity="0.78"/>
+        ${rangeWhisker}
+        ${repDots}
+        <text x="${Math.min(W - 4, lblAnchorX).toFixed(1)}" y="${(cy + 3.3).toFixed(1)}" font-size="9.1" font-family="monospace" fill="#1e293b">${Math.round(x.mean_TPM).toLocaleString()}</text>
+      </g>`;
     }).join('');
-    document.getElementById('host-top-bars-wrap').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">${bars}</svg>`;
+
+    document.getElementById('host-top-bars-wrap').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">
+      ${ax.bg}
+      ${bars}
+      ${ax.frame}
+    </svg>
+    <div class="plot-legend">
+      <span class="leg-item"><span class="leg-box" style="background:#c5221f;"></span>Innate Immune / S100 / Chemokine</span>
+      <span class="leg-item"><span class="leg-box" style="background:#00709b;"></span>Host Tissue / Metabolic</span>
+      <span class="leg-item"><span class="leg-dot" style="background:#111315;"></span>Individual Mouse Runs (n=4) + Min–Max</span>
+    </div>`;
     attachSvgHud('host-top-bars-wrap', 'BPS_DualRNAseq_Mouse_Host_Top', 'Top Infected-Tissue Mouse Host Transcripts (PRJEB49023)');
   }
 
@@ -1075,20 +1619,43 @@ function runBatchTriageAndOra() {
     prevFdr = fdr;
   }
 
-  const topBars = rawRes.slice(0, 7);
-  const maxNlp = Math.max(...topBars.map(r => -Math.log10(Math.max(1e-50, r.fdr))), 2);
-  document.getElementById('ora-bars-wrap').innerHTML = topBars.length
-    ? topBars.map(r => {
-        const nlp = -Math.log10(Math.max(1e-50, r.fdr));
-        const pct = Math.min(100, Math.max(6, (nlp / maxNlp) * 100));
-        const col = r.fdr <= 0.05 ? 'rgba(0,112,155,0.20)' : 'rgba(148,163,184,0.20)';
-        return `<div class="enrichr-row">
-          <div class="enrichr-fill" style="width:${pct.toFixed(1)}%;background:${col};"></div>
-          <span class="enrichr-lbl"><strong>${esc(r.id)}</strong> <span class="meta-note">(${r.k}/${r.M})</span></span>
-          <span class="enrichr-val mono">FDR ${sci(r.fdr)} (${r.fold.toFixed(1)}&times;)</span>
-        </div>`;
-      }).join('')
-    : '<div class="meta-note">Enter &ge;2 K96243 genes overlapping functional sets to compute exact hypergeometric ORA.</div>';
+  const topBars = rawRes.slice(0, 9);
+  if (topBars.length) {
+    const maxNlp = Math.max(3.0, Math.ceil(Math.max(...topBars.map(r => -Math.log10(Math.max(1e-50, r.fdr)))) * 1.15));
+    const bH = 22, padL = 188, padR = 72, padT = 24, padB = 36;
+    const W = 580, H = padT + topBars.length * bH + padB;
+    const pw = W - padL - padR, ph = topBars.length * bH;
+    const ax = buildSvgAxes({
+      padL, padT, pw, ph,
+      xMin: 0, xMax: maxNlp, yMin: 0, yMax: topBars.length,
+      yTicks: [],
+      xLabel: 'Enrichment Significance: −log₁₀(BH FDR)  [dashed = FDR 0.05]'
+    });
+    const xCut = ax.sx(-Math.log10(0.05));
+    const barSvg = topBars.map((r, i) => {
+      const cy = padT + (i + 0.5) * bH;
+      const nlp = -Math.log10(Math.max(1e-50, r.fdr));
+      const bw = Math.max(3, ax.sx(Math.min(maxNlp, nlp)) - padL);
+      const isSig = r.fdr <= 0.05;
+      const col = isSig ? '#00709b' : '#94a3b8';
+      const cleanId = r.id.replace(/^BPS_/, '');
+      return `<g onmousemove="showPlotTip(event,'${escAttr(r.id)}',['${escAttr(r.desc)}','Overlap: ${r.k}/${r.M} loci (${r.fold.toFixed(2)}× fold) · Exact p = ${sci(r.p)} · BH FDR = ${sci(r.fdr)}'])" onmouseleave="hidePlotTip()">
+        <text x="${padL - 8}" y="${(cy + 3.5).toFixed(1)}" text-anchor="end" font-size="9.5" font-weight="600" fill="#202124">${esc(smartTrunc(cleanId, 26))}</text>
+        <rect x="${padL}" y="${(cy - 6.5).toFixed(1)}" width="${bw.toFixed(1)}" height="13" rx="2.5" fill="${col}" fill-opacity="0.88"/>
+        <text x="${(padL + bw + 5).toFixed(1)}" y="${(cy + 3.3).toFixed(1)}" font-size="9" font-family="monospace" font-weight="${isSig ? '700' : '500'}" fill="${isSig ? '#0f172a' : '#64748b'}">${r.fold.toFixed(1)}× (${r.k}/${r.M})</text>
+      </g>`;
+    }).join('');
+    document.getElementById('ora-bars-wrap').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">
+      ${ax.bg}
+      <line x1="${xCut.toFixed(1)}" y1="${padT}" x2="${xCut.toFixed(1)}" y2="${padT + ph}" stroke="#c5221f" stroke-width="1.2" stroke-dasharray="4,3"/>
+      <text x="${(xCut + 3).toFixed(1)}" y="${padT - 6}" font-size="8.6" font-weight="700" fill="#c5221f">FDR 0.05</text>
+      ${barSvg}
+      ${ax.frame}
+    </svg>`;
+    attachSvgHud('ora-bars-wrap', 'BPS_Batch_Exact_Hypergeometric_ORA', 'Exact One-Sided Hypergeometric ORA (−log10 BH FDR)');
+  } else {
+    document.getElementById('ora-bars-wrap').innerHTML = '<div class="meta-note">Enter &ge;2 K96243 genes overlapping functional sets to compute exact hypergeometric ORA.</div>';
+  }
 
   document.getElementById('ora-results-tbody').innerHTML = rawRes.slice(0, 50).map(r => `<tr>
     <td><strong>${esc(r.id)}</strong><div class="meta-note">${esc(r.desc)}</div></td>

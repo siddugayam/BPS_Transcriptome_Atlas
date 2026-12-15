@@ -36,6 +36,26 @@ GENES.forEach(g => {
     ORDER_MAP.set(`${g.Chr}:${g.Gene_order}`, g);
   }
 });
+// Register canonical AMR, resistance-mutation, and structural target symbol aliases (e.g. penA -> BPS_RS23870)
+((D.amr && D.amr.profile) || []).forEach(r => {
+  const g = GENE_MAP.get(String(r.Gene || '').toUpperCase());
+  if (!g) return;
+  [r.Symbol, r.amrfinder_symbol].forEach(sym => {
+    if (sym && !GENE_MAP.has(String(sym).toUpperCase())) GENE_MAP.set(String(sym).toUpperCase(), g);
+  });
+});
+((D.amr && D.amr.resistance_mutations) || []).forEach(r => {
+  const g = GENE_MAP.get(String(r.locus_tag || '').toUpperCase());
+  if (g && r.gene && !GENE_MAP.has(String(r.gene).toUpperCase())) {
+    GENE_MAP.set(String(r.gene).toUpperCase(), g);
+  }
+});
+((D.selectivity && D.selectivity.mmgbsa) || []).forEach(r => {
+  const g = GENE_MAP.get(String(r.Gene || '').toUpperCase());
+  if (g && r.Target_Symbol && !GENE_MAP.has(String(r.Target_Symbol).toUpperCase())) {
+    GENE_MAP.set(String(r.Target_Symbol).toUpperCase(), g);
+  }
+});
 
 const COND_LABELS = {
   Mouse_Infection: 'Mouse infection (in vivo)',
@@ -107,6 +127,227 @@ function setupHiDpiCanvas(c, logicalW, logicalH) {
   const ctx = c.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   return ctx;
+}
+
+/* ---------------- 212-Sample x 6,375-Gene Uint16 Expression Matrix & Stats Engine ---------------- */
+let _tpm212Arr = null;
+let _tpm212GeneIdx = null;
+let _tpm212Scale = 256.0;
+
+function ensureTpm212Decoded() {
+  if (_tpm212Arr) return true;
+  const src = window.BPS_TPM212_DATA;
+  if (!src || !src.b64 || !src.genes) return false;
+  _tpm212Scale = src.scale || 256.0;
+  _tpm212GeneIdx = new Map();
+  src.genes.forEach((g, idx) => _tpm212GeneIdx.set(g, idx));
+  const bin = atob(src.b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  _tpm212Arr = new Uint16Array(bytes.buffer);
+  return true;
+}
+
+function getGeneSampleLog2Tpm(geneId) {
+  if (!ensureTpm212Decoded()) return null;
+  const idx = _tpm212GeneIdx.get(geneId);
+  if (idx === undefined) return null;
+  const nS = window.BPS_TPM212_DATA.n_samples;
+  const out = new Float32Array(nS);
+  const base = idx * nS;
+  for (let j = 0; j < nS; j++) out[j] = _tpm212Arr[base + j] / _tpm212Scale;
+  return out;
+}
+
+function getGeneSampleValues(geneId, scaleMode = 'log2') {
+  const l2 = getGeneSampleLog2Tpm(geneId);
+  if (!l2) return null;
+  if (scaleMode === 'log2') return l2;
+  const out = new Float32Array(l2.length);
+  for (let i = 0; i < l2.length; i++) out[i] = Math.max(0, Math.pow(2, l2[i]) - 1);
+  return out;
+}
+
+function quantileSorted(sorted, q) {
+  if (!sorted.length) return 0;
+  const pos = (sorted.length - 1) * q;
+  const lo = Math.floor(pos), hi = Math.ceil(pos);
+  if (lo === hi) return sorted[lo];
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
+}
+
+function computeBoxStats(vals) {
+  const n = vals.length;
+  if (!n) return { n: 0, min: 0, p10: 0, q25: 0, med: 0, q75: 0, p90: 0, max: 0, mean: 0, sd: 0 };
+  const s = [...vals].sort((a, b) => a - b);
+  const mean = s.reduce((a, b) => a + b, 0) / n;
+  const sd = Math.sqrt(s.reduce((a, b) => a + (b - mean) ** 2, 0) / n);
+  return {
+    n,
+    min: s[0],
+    p10: quantileSorted(s, 0.10),
+    q25: quantileSorted(s, 0.25),
+    med: quantileSorted(s, 0.50),
+    q75: quantileSorted(s, 0.75),
+    p90: quantileSorted(s, 0.90),
+    max: s[n - 1],
+    mean,
+    sd
+  };
+}
+
+function rankVector(arr) {
+  const n = arr.length;
+  const idx = Array.from({ length: n }, (_, i) => i).sort((a, b) => arr[a] - arr[b]);
+  const ranks = new Float64Array(n);
+  let i = 0;
+  while (i < n) {
+    let j = i;
+    while (j + 1 < n && arr[idx[j + 1]] === arr[idx[i]]) j++;
+    const avgRank = (i + j) / 2 + 1;
+    for (let k = i; k <= j; k++) ranks[idx[k]] = avgRank;
+    i = j + 1;
+  }
+  return ranks;
+}
+
+function computeRegressionStats(xs, ys) {
+  const n = Math.min(xs.length, ys.length);
+  if (n < 3) return { n, r: 0, rho: 0, slope: 0, intercept: 0, r2: 0 };
+  let mx = 0, my = 0;
+  for (let i = 0; i < n; i++) { mx += xs[i]; my += ys[i]; }
+  mx /= n; my /= n;
+  let sxx = 0, syy = 0, sxy = 0;
+  for (let i = 0; i < n; i++) {
+    const dx = xs[i] - mx, dy = ys[i] - my;
+    sxx += dx * dx; syy += dy * dy; sxy += dx * dy;
+  }
+  const r = (sxx > 0 && syy > 0) ? (sxy / Math.sqrt(sxx * syy)) : 0;
+  const slope = sxx > 0 ? (sxy / sxx) : 0;
+  const intercept = my - slope * mx;
+  const rx = rankVector(xs), ry = rankVector(ys);
+  let mrx = (n + 1) / 2, rxx = 0, ryy = 0, rxy = 0;
+  for (let i = 0; i < n; i++) {
+    const dx = rx[i] - mrx, dy = ry[i] - mrx;
+    rxx += dx * dx; ryy += dy * dy; rxy += dx * dy;
+  }
+  const rho = (rxx > 0 && ryy > 0) ? (rxy / Math.sqrt(rxx * ryy)) : 0;
+  return { n, r, rho, slope, intercept, r2: r * r };
+}
+
+/* Exact 9-component additive Target Scorecard breakdown matching build/28_target_scorecard.py */
+const SC_COMP_META = [
+  { key: 'c_induction', label: 'In-Host Induction', max: 25, color: '#c5221f' },
+  { key: 'c_centrality', label: 'Network Centrality', max: 20, color: '#00709b' },
+  { key: 'c_virulence', label: 'VFDB Virulence', max: 15, color: '#d97706' },
+  { key: 'c_conservation', label: '4-Species Conservation', max: 15, color: '#0d9488' },
+  { key: 'c_druggable', label: 'Druggable Family', max: 10, color: '#7c3aed' },
+  { key: 'c_essential', label: 'TraDIS Essentiality', max: 10, color: '#137333' },
+  { key: 'c_structure', label: '3D Structure / AFDB', max: 8, color: '#2563eb' },
+  { key: 'c_access', label: 'Surface / Membrane', max: 7, color: '#0891b2' },
+];
+
+function computeScorecardBreakdown(g, w = null) {
+  const mx = (D.atlas && D.atlas.scorecard_maxima) ? D.atlas.scorecard_maxima : { host_lfc: 9.8, centrality: 0.36, conservation: 4.0 };
+  const wHost = w ? w.host : 1, wEss = w ? w.ess : 1, wVir = w ? w.vir : 1, wCons = w ? w.cons : 1, wAmr = w ? w.amr : 1;
+  const c_induction = 25 * (Math.max(0, g.host_log2FC || 0) / (mx.host_lfc || 1)) * wHost;
+  const c_centrality = 20 * (Math.max(0, g.Centrality || 0) / (mx.centrality || 1));
+  const c_virulence = 15 * (g.Is_Virulence === 1 ? 1 : 0) * wVir;
+  const c_conservation = 15 * (Math.max(0, g.Conservation_breadth || 0) / (mx.conservation || 4)) * wCons;
+  const c_druggable = 10 * (g.Druggable_Family ? 1 : 0);
+  const c_essential = 10 * (g.essential === 1 ? 1 : 0) * wEss;
+  const c_structure = 8 * ((g.UniProt || g.PDB) ? 1 : 0);
+  const c_access = 7 * (['Surface/secreted', 'Membrane', 'Extracytoplasmic'].includes(g.Accessibility) ? 1 : 0);
+  const p_amr = -10 * (g.Is_AMR === 1 ? 1 : 0) * wAmr;
+  const isDefault = !w || (wHost === 1 && wEss === 1 && wVir === 1 && wCons === 1 && wAmr === 1);
+  const rawSum = c_induction + c_centrality + c_virulence + c_conservation + c_druggable + c_essential + c_structure + c_access + p_amr;
+  const total = isDefault && g.Target_Priority !== null && g.Target_Priority !== undefined
+    ? Number(g.Target_Priority)
+    : Math.max(0, Math.round(rawSum * 10) / 10);
+  const tier = isDefault && g.Target_Tier
+    ? g.Target_Tier
+    : (total > 65 ? 'Top' : (total > 45 ? 'Strong' : (total > 25 ? 'Moderate' : 'Low')));
+  return { c_induction, c_centrality, c_virulence, c_conservation, c_druggable, c_essential, c_structure, c_access, p_amr, total, tier };
+}
+
+/* Universal Publication SVG Axis, Gridline & Colorbar Generators */
+function niceLinearTicks(minVal, maxVal, target = 5) {
+  const span = maxVal - minVal;
+  if (!(span > 0)) return [minVal];
+  const rawStep = span / Math.max(2, target);
+  const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
+  const norm = rawStep / mag;
+  const step = (norm <= 1.5 ? 1 : (norm <= 3 ? 2 : (norm <= 7 ? 5 : 10))) * mag;
+  const first = Math.ceil((minVal - 1e-9) / step) * step;
+  const out = [];
+  for (let v = first; v <= maxVal + 1e-9 && out.length < 20; v += step) {
+    out.push(Math.abs(v) < 1e-9 ? 0 : Number(v.toPrecision(6)));
+  }
+  return out;
+}
+
+function fmtTickVal(v) {
+  if (Math.abs(v) >= 1000) return v.toLocaleString();
+  if (Number.isInteger(v)) return String(v);
+  if (Math.abs(v) >= 10) return v.toFixed(1).replace(/\.0$/, '');
+  return v.toFixed(2).replace(/0$/, '').replace(/\.$/, '');
+}
+
+function buildSvgAxes({ padL, padT, pw, ph, xMin, xMax, yMin, yMax, xTicks, yTicks, xLabel, yLabel }) {
+  const xt = xTicks || niceLinearTicks(xMin, xMax, 5);
+  const yt = yTicks || niceLinearTicks(yMin, yMax, 5);
+  const sx = v => padL + ((v - xMin) / (xMax - xMin || 1)) * pw;
+  const sy = v => padT + ph - ((v - yMin) / (yMax - yMin || 1)) * ph;
+  let g = `<rect x="${padL}" y="${padT}" width="${pw}" height="${ph}" fill="#ffffff"/>`;
+  xt.forEach(v => {
+    const x = sx(v);
+    if (x >= padL - 0.5 && x <= padL + pw + 0.5) {
+      g += `<line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${padT + ph}" stroke="#eef1f5" stroke-width="1"/>`;
+      g += `<line x1="${x.toFixed(1)}" y1="${padT + ph}" x2="${x.toFixed(1)}" y2="${padT + ph + 4}" stroke="#94a3b8" stroke-width="1"/>`;
+      g += `<text x="${x.toFixed(1)}" y="${padT + ph + 15}" text-anchor="middle" font-size="9.8" font-family="monospace" fill="#5f6368">${fmtTickVal(v)}</text>`;
+    }
+  });
+  yt.forEach(v => {
+    const y = sy(v);
+    if (y >= padT - 0.5 && y <= padT + ph + 0.5) {
+      g += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${padL + pw}" y2="${y.toFixed(1)}" stroke="#eef1f5" stroke-width="1"/>`;
+      g += `<line x1="${padL - 4}" y1="${y.toFixed(1)}" x2="${padL}" y2="${y.toFixed(1)}" stroke="#94a3b8" stroke-width="1"/>`;
+      g += `<text x="${padL - 7}" y="${(y + 3.3).toFixed(1)}" text-anchor="end" font-size="9.8" font-family="monospace" fill="#5f6368">${fmtTickVal(v)}</text>`;
+    }
+  });
+  const frame = `<rect x="${padL}" y="${padT}" width="${pw}" height="${ph}" fill="none" stroke="#dadce0" stroke-width="1"/>` +
+    (xLabel ? `<text x="${(padL + pw / 2).toFixed(1)}" y="${padT + ph + 31}" text-anchor="middle" font-size="10.8" font-weight="600" fill="#202124">${xLabel}</text>` : '') +
+    (yLabel ? `<text x="16" y="${(padT + ph / 2).toFixed(1)}" text-anchor="middle" font-size="10.8" font-weight="600" fill="#202124" transform="rotate(-90 16 ${(padT + ph / 2).toFixed(1)})">${yLabel}</text>` : '');
+  return { sx, sy, bg: g, frame };
+}
+
+function buildSvgColorbar(gradId, x, y, w, h, stops, minLbl, midLbl, maxLbl, titleLbl = '') {
+  const defs = `<defs><linearGradient id="${gradId}" x1="0%" y1="0%" x2="100%" y2="0%">` +
+    stops.map(([off, col]) => `<stop offset="${off}%" stop-color="${col}"/>`).join('') +
+    `</linearGradient></defs>`;
+  return `${defs}
+    ${titleLbl ? `<text x="${x - 8}" y="${y + h - 1}" text-anchor="end" font-size="9.5" font-weight="600" fill="#475569">${titleLbl}</text>` : ''}
+    <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="url(#${gradId})" stroke="#cbd5e1" stroke-width="0.8"/>
+    <text x="${x}" y="${y + h + 11}" text-anchor="start" font-size="9" font-family="monospace" fill="#5f6368">${minLbl}</text>
+    ${midLbl !== null && midLbl !== undefined ? `<text x="${x + w / 2}" y="${y + h + 11}" text-anchor="middle" font-size="9" font-family="monospace" fill="#5f6368">${midLbl}</text>` : ''}
+    <text x="${x + w}" y="${y + h + 11}" text-anchor="end" font-size="9" font-family="monospace" fill="#5f6368">${maxLbl}</text>`;
+}
+
+function viridisColor(f) {
+  const t = Math.max(0, Math.min(1, f));
+  // Clean 5-stop Plasma/Viridis scientific sequential ramp (low slate-indigo -> teal -> emerald -> amber -> crimson)
+  const stops = [
+    [226, 232, 240],
+    [56, 189, 248],
+    [13, 148, 136],
+    [245, 158, 11],
+    [197, 34, 31]
+  ];
+  const p = t * (stops.length - 1);
+  const i = Math.min(stops.length - 2, Math.floor(p));
+  const u = p - i;
+  const a = stops[i], b = stops[i + 1];
+  return `rgb(${Math.round(a[0] + (b[0] - a[0]) * u)},${Math.round(a[1] + (b[1] - a[1]) * u)},${Math.round(a[2] + (b[2] - a[2]) * u)})`;
 }
 
 function esc(v) {

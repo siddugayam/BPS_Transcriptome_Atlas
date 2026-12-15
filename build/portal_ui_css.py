@@ -572,6 +572,69 @@ PORTAL_CSS = r"""
   .svg-track.is-zoomed svg { cursor: grab; }
   .svg-track.is-panning svg { cursor: grabbing; }
 
+  .plot-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    padding: 6px 10px 3px;
+    margin-top: 4px;
+    border-top: 1px solid var(--line-soft);
+    font-size: 0.72rem;
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .leg-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .leg-dot {
+    display: inline-block;
+    width: 8.5px;
+    height: 8.5px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .leg-box {
+    display: inline-block;
+    width: 10px;
+    height: 8px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+  .leg-line {
+    display: inline-block;
+    width: 14px;
+    height: 2.2px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+  .mini-seg {
+    display: inline-flex;
+    background: var(--subtle);
+    padding: 2px;
+    border-radius: 7px;
+    gap: 2px;
+  }
+  .mini-seg button {
+    border: none;
+    background: transparent;
+    padding: 2px 8px;
+    border-radius: 5px;
+    font-size: 0.69rem;
+    font-weight: 600;
+    color: var(--ink-2);
+    cursor: pointer;
+    font-family: var(--sans);
+  }
+  .mini-seg button.active {
+    background: #ffffff;
+    color: var(--accent);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  }
+
   .workbench {
     display: grid;
     grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
@@ -826,11 +889,12 @@ PORTAL_CSS = r"""
     background: rgba(255, 255, 255, 0.92);
     border: 1px solid rgba(203, 213, 225, 0.9);
     box-shadow: 0 2px 8px rgba(15, 23, 42, 0.07);
-    opacity: 0.55;
-    transition: opacity 0.15s ease;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.16s ease;
     z-index: 6;
   }
-  .svg-track:hover .plot-hud-bar, .plot-hud-bar:focus-within { opacity: 1; }
+  .svg-track:hover .plot-hud-bar, .plot-hud-bar:focus-within { opacity: 0.98; pointer-events: auto; }
   .plot-hud-btn {
     height: 22px;
     padding: 0 6px;

@@ -7,6 +7,7 @@ site/ (GitHub Pages & offline file:// compatible).
 Run via:
     /home/beerus/anaconda3/bin/python build/49_build_static_portal.py
 """
+import base64
 import json
 import math
 import os
@@ -273,32 +274,44 @@ def main() -> None:
         if g in expr_by_gene and sc in cond_idx:
             expr_by_gene[g][cond_idx[sc]] = clean_val(val, 2) or 0.0
 
-    # 4. Full-genome 6-contrast DESeq2 statistics (38,250 rows across all 6,375 quantified genes!)
-    print("Compiling full-genome 6-contrast DESeq2 matrix...")
-    de_df = pd.read_sql("SELECT Gene, contrast, baseMean, log2FoldChange, padj FROM differential_expression", con)
+    # 4. Full-genome 6-contrast DESeq2 statistics (38,250 rows across all 6,375 quantified genes, incl. lfcSE!)
+    print("Compiling full-genome 6-contrast DESeq2 matrix (log2FC, lfcSE, padj)...")
+    de_df = pd.read_sql("SELECT Gene, contrast, baseMean, log2FoldChange, lfcSE, padj FROM differential_expression", con)
     c_idx = {c: i for i, c in enumerate(CONTRAST_ORDER)}
     de_by_gene = {}
+    de_se_by_gene = {}
     de_raw_by_gene = defaultdict(dict)
+    de_contrast_summary = {c: {"tested": 0, "up": 0, "down": 0} for c in CONTRAST_ORDER}
     for row in de_df.itertuples(index=False):
-        g, ct, bm, lfc, padj = row.Gene, row.contrast, row.baseMean, row.log2FoldChange, row.padj
+        g, ct, bm, lfc, lfc_se, padj = row.Gene, row.contrast, row.baseMean, row.log2FoldChange, row.lfcSE, row.padj
         if g not in de_by_gene:
             de_by_gene[g] = [clean_val(bm, 1)] + [None] * (len(CONTRAST_ORDER) * 2)
+            de_se_by_gene[g] = [None] * len(CONTRAST_ORDER)
         elif de_by_gene[g][0] is None and bm is not None:
             de_by_gene[g][0] = clean_val(bm, 1)
         if ct in c_idx:
             ci = c_idx[ct]
             clfc = clean_val(lfc, 3)
+            cse = clean_val(lfc_se, 3)
             cpadj = clean_val(padj, 6)
             nlp = None
             if padj is not None and not (isinstance(padj, float) and math.isnan(padj)):
                 nlp = round(-math.log10(max(float(padj), 1e-300)), 2)
             de_by_gene[g][1 + ci * 2] = clfc
             de_by_gene[g][2 + ci * 2] = nlp
-            de_raw_by_gene[g][ct] = {"log2FC": clfc, "padj": cpadj, "baseMean": clean_val(bm, 1)}
+            de_se_by_gene[g][ci] = cse
+            de_raw_by_gene[g][ct] = {"log2FC": clfc, "lfcSE": cse, "padj": cpadj, "baseMean": clean_val(bm, 1)}
+            if clfc is not None and nlp is not None:
+                de_contrast_summary[ct]["tested"] += 1
+                if clfc >= 1.0 and float(padj) < 0.05:
+                    de_contrast_summary[ct]["up"] += 1
+                elif clfc <= -1.0 and float(padj) < 0.05:
+                    de_contrast_summary[ct]["down"] += 1
 
     write_json(os.path.join(API, "de_contrasts.json"), {
         "contrasts": CONTRAST_ORDER,
         "format": "[baseMean, lfc_0, neglog10padj_0, ..., lfc_5, neglog10padj_5]",
+        "contrast_summary": de_contrast_summary,
         "genes": de_by_gene,
     })
 
@@ -424,6 +437,49 @@ def main() -> None:
                     "same_operon": clean_val(r.same_operon),
                 })
 
+    # Add protein features detail, TF regulators, co-expression top neighbours, and Glide SP docking per gene
+    gpf_extra_df = pd.read_sql("""
+        SELECT Gene, n_ptm, binding_ligands, subcellular_location, ptm_detail
+        FROM gene_protein_features
+    """, con)
+    for r in gpf_extra_df.itertuples(index=False):
+        rec = {
+            "n_ptm": clean_val(r.n_ptm),
+            "binding_ligands": clean_val(r.binding_ligands),
+            "subcellular_location": clean_val(r.subcellular_location),
+            "ptm_detail": clean_val(r.ptm_detail),
+        }
+        if any(v for v in rec.values()):
+            details[r.Gene]["protein_extra"] = rec
+
+    gene_sym_lookup = dict(zip(genes_df["Gene"], genes_df["Symbol"].fillna(genes_df["Gene"])))
+    reg_all_df = pd.read_sql("SELECT Regulator, Target, ROUND(Correlation, 3) AS Correlation FROM regulatory_edges ORDER BY ABS(Correlation) DESC", con)
+    tf_target_counts = reg_all_df.groupby("Regulator").size().to_dict()
+    for g_tf, cnt_tf in tf_target_counts.items():
+        details[g_tf]["tf_target_count"] = int(cnt_tf)
+    for r in reg_all_df.itertuples(index=False):
+        lst = details[r.Target].setdefault("regulators", [])
+        if len(lst) < 10:
+            lst.append([r.Regulator, clean_val(gene_sym_lookup.get(r.Regulator)) or r.Regulator, clean_val(r.Correlation, 3)])
+
+    co_all_df = pd.read_sql("SELECT source, target, ROUND(weight, 3) AS weight FROM coexpression_edges ORDER BY ABS(weight) DESC", con)
+    for r in co_all_df.itertuples(index=False):
+        la = details[r.source].setdefault("coexpr_top", [])
+        if len(la) < 10:
+            la.append([r.target, clean_val(gene_sym_lookup.get(r.target)) or r.target, clean_val(r.weight, 3)])
+        lb = details[r.target].setdefault("coexpr_top", [])
+        if len(lb) < 10:
+            lb.append([r.source, clean_val(gene_sym_lookup.get(r.source)) or r.source, clean_val(r.weight, 3)])
+
+    dock_gene_df = pd.read_sql("""
+        SELECT Gene, Compound, ROUND(Docking_Score_kcal_mol, 2) AS dock,
+               ROUND(Glide_Emodel, 1) AS emodel, ROUND(Glide_Energy, 1) AS energy,
+               ROUND(Glide_HBond, 2) AS hbond
+        FROM schrodinger_docking ORDER BY Docking_Score_kcal_mol ASC
+    """, con)
+    for g, grp in dock_gene_df.groupby("Gene"):
+        details[g]["glide_sp"] = df_to_records(grp.drop(columns=["Gene"]).head(15))
+
     # Add tpm_by_condition into scorecard_details.json for backward API compatibility
     for g, arr in expr_by_gene.items():
         if g in details:
@@ -456,14 +512,21 @@ def main() -> None:
     """, con)
     adapt_stats_df = pd.read_sql("SELECT * FROM adaptive_axis_statistics ORDER BY FDR ASC", con)
     studies_meth_df = pd.read_sql("SELECT * FROM study_methodology ORDER BY n_samples DESC", con)
+    study_design_df = pd.read_sql("SELECT * FROM study_design ORDER BY n_samples DESC", con)
     in_host_df = pd.read_sql("""
         SELECT Gene, Gene_Name, Product, ROUND(log2FoldChange, 2) AS log2FoldChange, padj,
-               Is_Virulence, ROUND(Centrality, 4) AS Centrality, ROUND(Target_Priority, 1) AS Target_Priority, Target_Tier
+               Is_Virulence, Broad_Spectrum, ROUND(Centrality, 4) AS Centrality,
+               ROUND(Target_Priority, 1) AS Target_Priority, Target_Tier
         FROM v_in_host_program ORDER BY Target_Priority DESC, log2FoldChange DESC LIMIT 420
     """, con)
     operons_df = pd.read_sql("SELECT Operon_ID, n_genes, members FROM operons WHERE n_genes > 1", con)
     operons_map = {r.Operon_ID: [int(r.n_genes), clean_val(r.members)] for r in operons_df.itertuples(index=False)}
     islands_df = pd.read_sql("SELECT * FROM genomic_islands ORDER BY Chr, Start", con)
+
+    # Exact scorecard normalization maxima from 28_target_scorecard.py
+    max_host_lfc = float(pd.to_numeric(genes_df["host_log2FC"], errors="coerce").clip(lower=0).max() or 1.0)
+    max_centrality = float(pd.to_numeric(genes_df["Centrality"], errors="coerce").clip(lower=0).max() or 1.0)
+    max_cons = float(pd.to_numeric(genes_df["Conservation_breadth"], errors="coerce").clip(lower=0).max() or 4.0)
 
     atlas_obj = {
         "samples": df_to_records(samples_umap_df),
@@ -472,9 +535,15 @@ def main() -> None:
         "adaptive_class_means": df_to_records(adapt_means_df),
         "adaptive_stats": df_to_records(adapt_stats_df),
         "studies_meth": df_to_records(studies_meth_df),
+        "study_design": df_to_records(study_design_df),
         "in_host_top": df_to_records(in_host_df),
         "operons": operons_map,
         "islands": df_to_records(islands_df),
+        "scorecard_maxima": {
+            "host_lfc": round(max_host_lfc, 4),
+            "centrality": round(max_centrality, 4),
+            "conservation": round(max_cons, 4),
+        },
     }
     write_json(os.path.join(API, "atlas_umap.json"), atlas_obj)
 
@@ -515,9 +584,10 @@ def main() -> None:
     }
     write_json(os.path.join(API, "networks_operons.json"), {**networks_obj, "islands": atlas_obj["islands"]})
 
-    # 9. AMR Profile, Curated Resistance Mutations, AMRFinderPlus & All 2,558 Coding Variants
+    # 9. AMR Profile, Curated Resistance Mutations, AMRFinderPlus, Abx Samples & All 2,558 Coding Variants
     amr_prof_df = pd.read_sql("SELECT * FROM amr_host_profile ORDER BY dual_role DESC, host_lfc DESC", con)
     amrfinder_df = pd.read_sql("SELECT * FROM amrfinder_hits", con)
+    abx_samples_df = pd.read_sql("SELECT Sample_ID, study_accession, Study_Class, Antibiotic, Perturbation FROM samples WHERE Antibiotic IS NOT NULL AND TRIM(Antibiotic)<>''", con)
     variants_df = pd.read_sql("""
         SELECT Chr, POS, REF, ALT, AC, AN, Gene, Symbol, Product, effect, aa_change,
                is_amr_gene, matches_known_mutation, matched_drug
@@ -528,6 +598,7 @@ def main() -> None:
         "profile": df_to_records(amr_prof_df),
         "resistance_mutations": df_to_records(rm_df),
         "amrfinder": df_to_records(amrfinder_df),
+        "abx_samples": df_to_records(abx_samples_df),
         "variants": df_to_columnar(variants_df),
     }
     write_json(os.path.join(API, "amr_variants.json"), amr_obj)
@@ -581,6 +652,14 @@ def main() -> None:
     fda = pd.read_sql("SELECT compound, atlas_drug, pubchem_cid, formula, mol_weight, fda_indications, mechanism_of_action, ghs_safety_summary, trade_names, pubchem_url FROM drug_fda_pharmacology", con)
     cw = pd.read_sql("SELECT compound, canonical_smiles, chembl_id, max_phase, first_approval, oral, parenteral, black_box_warning, atc_codes, mechanism_of_action, approved_indications, regulatory_warnings, chembl_url FROM chembl_drugs_and_warnings", con)
     dmol = pd.read_sql("SELECT * FROM drug_molecules", con)
+    org_mic_df = pd.read_sql("""
+        SELECT compound_name, molecule_chembl_id, standard_type, standard_relation,
+               standard_value, standard_units, assay_description, document_year, pubmed_id
+        FROM chembl_bioactivities
+        WHERE target_type='ORGANISM'
+        ORDER BY (document_year IS NULL), document_year DESC, standard_value ASC
+        LIMIT 220
+    """, con)
     clin_obj = {
         "trials": df_to_records(ct),
         "medchem": df_to_records(mc),
@@ -589,18 +668,29 @@ def main() -> None:
         "chembl_warnings": df_to_records(cw.drop(columns=["canonical_smiles"])),
         "drug_catalogue": df_to_records(dmol),
         "gene_drugs": df_to_records(gd_df),
+        "whole_cell_mics": df_to_records(org_mic_df),
     }
     write_json(os.path.join(API, "clinical_drugs.json"), clin_obj)
 
-    # 13. Dual-RNA-seq Host Top Transcripts, HDT (32), Reactome (60) & Literature (90)
+    # 13. Dual-RNA-seq Host Top Transcripts (with 4-mouse replicate values), HDT (32), Reactome (60) & Literature (90)
     hdt = pd.read_sql("SELECT * FROM host_directed_targets ORDER BY mouse_mean_tpm DESC", con)
     rx = pd.read_sql("SELECT * FROM host_reactome_pathways ORDER BY fdr ASC, entities_found DESC LIMIT 60", con)
     lit = pd.read_sql("SELECT * FROM curated_literature ORDER BY cited_by_count DESC", con)
-    he_df = pd.read_sql("SELECT Gene_ENS, Symbol, (ERR7428441 + ERR7428442 + ERR7428443 + ERR7428444)/4.0 AS mean_TPM FROM host_mouse_expression ORDER BY mean_TPM DESC LIMIT 120", con)
+    he_df = pd.read_sql("""
+        SELECT Gene_ENS, Symbol, ERR7428441, ERR7428442, ERR7428443, ERR7428444,
+               (ERR7428441 + ERR7428442 + ERR7428443 + ERR7428444)/4.0 AS mean_TPM
+        FROM host_mouse_expression ORDER BY mean_TPM DESC LIMIT 120
+    """, con)
     imm_re = re.compile(r"^(Il\d|Ccl|Cxcl|Tnf|Ifn|Nos2|S100a|Nlrp|Tlr|Casp|Stat|Irf|Cd\d|Ly6|Lcn2|Saa|Ngp|Camp|Mpo|Elane|Defa)")
     mouse_top = [
-        {"Gene_ENS": clean_val(r.Gene_ENS), "Symbol": clean_val(r.Symbol) or clean_val(r.Gene_ENS), "mean_TPM": clean_val(r.mean_TPM, 1), "immune": int(bool(imm_re.search(str(r.Symbol or ""))))}
-        for r in he_df.head(30).itertuples(index=False)
+        {
+            "Gene_ENS": clean_val(r.Gene_ENS),
+            "Symbol": clean_val(r.Symbol) or clean_val(r.Gene_ENS),
+            "mean_TPM": clean_val(r.mean_TPM, 1),
+            "reps": [clean_val(r.ERR7428441, 1), clean_val(r.ERR7428442, 1), clean_val(r.ERR7428443, 1), clean_val(r.ERR7428444, 1)],
+            "immune": int(bool(imm_re.search(str(r.Symbol or "")))),
+        }
+        for r in he_df.head(32).itertuples(index=False)
     ]
     host_obj = {
         "hdt_targets": df_to_records(hdt),
@@ -734,6 +824,8 @@ def main() -> None:
         "expr_by_gene": expr_by_gene,
         "contrasts": CONTRAST_ORDER,
         "de_by_gene": de_by_gene,
+        "de_se_by_gene": de_se_by_gene,
+        "de_contrast_summary": de_contrast_summary,
         "gsea": enrichment_obj["gsea"],
         "ssgsea": enrichment_obj["ssgsea"],
         "mod_ora": enrichment_obj["mod_ora"],
@@ -742,6 +834,27 @@ def main() -> None:
     with open(os.path.join(API, "bundle_omics.js"), "w", encoding="utf-8") as f:
         f.write("window.BPS_OMICS_DATA=")
         json.dump(bundle_omics, f, separators=(",", ":"), ensure_ascii=False)
+        f.write(";\n")
+
+    # 18b. Full 6,375-gene x 212-sample log2(TPM + 1) Uint16 matrix for true sample-level boxplots, study violins, UMAP overlays & co-expression scatters
+    print("Packing full 6,375 x 212 per-sample log2(TPM+1) Uint16 expression matrix...")
+    sample_order = samples_umap_df["Sample_ID"].tolist()
+    expr_full_df = pd.read_sql("SELECT Gene, Sample_ID, tpm FROM expression", con)
+    q_genes = sorted(expr_full_df["Gene"].unique().tolist())
+    piv_tpm = expr_full_df.pivot(index="Gene", columns="Sample_ID", values="tpm").reindex(index=q_genes, columns=sample_order).fillna(0.0)
+    u16_mat = np.clip(np.round(np.log2(piv_tpm.values + 1.0) * 256.0), 0, 65535).astype("<u2")
+    tpm212_payload = {
+        "scale": 256.0,
+        "encoding": "uint16_le_base64_log2_tpm_plus_1",
+        "n_genes": len(q_genes),
+        "n_samples": len(sample_order),
+        "genes": q_genes,
+        "samples": sample_order,
+        "b64": base64.b64encode(u16_mat.tobytes()).decode("ascii"),
+    }
+    with open(os.path.join(API, "bundle_tpm212.js"), "w", encoding="utf-8") as f:
+        f.write("window.BPS_TPM212_DATA=")
+        json.dump(tpm212_payload, f, separators=(",", ":"), ensure_ascii=False)
         f.write(";\n")
 
     with open(os.path.join(API, "bundle_chem2d.js"), "w", encoding="utf-8") as f:
@@ -846,6 +959,7 @@ def assemble_index_html() -> str:
 <script src="vendor/3Dmol-min.js"></script>
 <script src="api/v1/bundle.js"></script>
 <script src="api/v1/bundle_omics.js"></script>
+<script src="api/v1/bundle_tpm212.js"></script>
 <script src="api/v1/bundle_chem2d.js"></script>
 <style>
 {PORTAL_CSS}

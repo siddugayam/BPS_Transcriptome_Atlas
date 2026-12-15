@@ -192,7 +192,8 @@ PORTAL_BODY_HTML = r"""
       <!-- Segmented Sub-Views Below 3D Workbench -->
       <div class="view-bar">
         <div class="seg-group">
-          <button class="seg-btn active" id="seg-exp-evidence" onclick="switchSub('exp-sub','exp-evidence',this)">Multi-Evidence, PDB, Domains &amp; GO/KEGG</button>
+          <button class="seg-btn active" id="seg-exp-evidence" onclick="switchSub('exp-sub','exp-evidence',this)">Multi-Evidence, Regulation, PDB &amp; GO/KEGG</button>
+          <button class="seg-btn" id="seg-exp-exprdeep" onclick="switchSub('exp-sub','exp-exprdeep',this); renderGeneDeepExpression();">18-Study Expression &amp; 212-Run Co-Expression Scatter</button>
           <button class="seg-btn" id="seg-exp-compare" onclick="switchSub('exp-sub','exp-compare',this); renderCompareGenes();">Compare Genes Heatmap (2&ndash;20)</button>
           <button class="seg-btn" id="seg-exp-variants" onclick="switchSub('exp-sub','exp-variants',this); renderCodingVariants();">Expressed Coding Variants (2,558)</button>
           <button class="seg-btn" id="seg-exp-catalogue" onclick="switchSub('exp-sub','exp-catalogue',this); renderFullGeneCatalogue();">Browse All 6,425 Genes</button>
@@ -201,6 +202,40 @@ PORTAL_BODY_HTML = r"""
 
       <div id="exp-evidence" class="subpanel exp-sub active">
         <div class="card" id="exp-evidence-card"></div>
+      </div>
+
+      <div id="exp-exprdeep" class="subpanel exp-sub">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 id="deep-study-title">Per-Study Expression Distribution Across All 18 SRA/ENA BioProjects (212 Runs)</h2>
+                <div class="meta-note">IQR boxes (Q25&ndash;Q75), P10&ndash;P90 whiskers, median bar, and all 212 individual RNA-seq libraries grouped by BioProject &amp; experimental perturbation</div>
+              </div>
+              <select id="deep-expr-scale" onchange="renderGeneDeepExpression()" aria-label="Study expression scale">
+                <option value="log2">Scale: log₂(TPM + 1)</option>
+                <option value="linear">Scale: Linear TPM</option>
+              </select>
+            </div>
+            <div id="deep-study-boxplot-wrap" class="svg-track"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 id="deep-coexpr-title">212-Run Gene-vs-Gene Co-Expression Regression Scatter</h2>
+                <div class="meta-note">Pairwise transcriptomic correlation across all 212 libraries with ordinary least-squares fit, Pearson <i>r</i>, and Spearman <i>&rho;</i></div>
+              </div>
+            </div>
+            <div class="controls">
+              <label style="font-size:0.78rem;font-weight:600;color:var(--ink-2);">Partner Locus / Symbol:</label>
+              <input type="text" class="ctrl-input mono" id="coexpr-partner-input" value="sctV" style="width:140px;" onkeydown="if(event.key==='Enter')renderGeneDeepExpression()">
+              <button class="btn-subtle" onclick="renderGeneDeepExpression()">Plot Pair</button>
+              <div id="coexpr-quick-partners" style="display:inline-flex;gap:4px;flex-wrap:wrap;"></div>
+            </div>
+            <div id="deep-coexpr-scatter-wrap" class="svg-track"></div>
+          </div>
+        </div>
       </div>
 
       <div id="exp-compare" class="subpanel exp-sub">
@@ -351,6 +386,7 @@ PORTAL_BODY_HTML = r"""
               <label>Color By:
                 <select id="sa-color" onchange="renderSampleAtlas()">
                   <option value="Study_Class">Condition (6 States)</option>
+                  <option value="GENE_TPM">Gene Expression: log₂(TPM+1)</option>
                   <option value="QC_Tier">QC Tier (A&ndash;D)</option>
                   <option value="Atlas_Cluster">Atlas Cluster (k=8)</option>
                   <option value="study_accession">BioProject (18 Studies)</option>
@@ -359,6 +395,9 @@ PORTAL_BODY_HTML = r"""
                   <option value="Transport">Adaptive Axis: Transport</option>
                   <option value="Motility">Adaptive Axis: Motility</option>
                 </select>
+              </label>
+              <label>Gene Overlay:
+                <input type="text" class="ctrl-input mono" id="sa-gene-overlay" value="sctN" placeholder="e.g. sctN, penA" style="height:28px;width:110px;" onkeydown="if(event.key==='Enter'){document.getElementById('sa-color').value='GENE_TPM';renderSampleAtlas();}" oninput="if(document.getElementById('sa-color').value==='GENE_TPM')renderSampleAtlas()">
               </label>
               <label>Filter Tier:
                 <select id="sa-tier-filter" onchange="renderSampleAtlas()">
@@ -469,6 +508,18 @@ PORTAL_BODY_HTML = r"""
               </div>
             </div>
             <div id="adaptive-heatmap-wrap" class="svg-track"></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin:10px 0 6px;flex-wrap:wrap;gap:8px;">
+              <strong style="font-size:0.84rem;">212-Run Distribution Across Conditions for Selected Axis:</strong>
+              <select id="adaptive-axis-sel" onchange="renderAdaptiveAxisBoxplot()">
+                <option value="Secretion">Secretion Axis</option>
+                <option value="Stress">Stress Axis</option>
+                <option value="Transport">Transport Axis</option>
+                <option value="Membrane">Membrane Axis</option>
+                <option value="Motility">Motility Axis</option>
+                <option value="Regulation">Regulation Axis</option>
+              </select>
+            </div>
+            <div id="adaptive-boxplot-wrap" class="svg-track"></div>
           </div>
           <div class="card">
             <div class="card-head">
@@ -500,11 +551,12 @@ PORTAL_BODY_HTML = r"""
         <div class="card">
           <div class="card-head">
             <div>
-              <h2>18 SRA/ENA BioProjects: Experimental Design, Exposure Timing &amp; Sequencing Methodology</h2>
-              <div class="meta-note">Harmonized run-level metadata, auto-detected strandedness, read assignment rates, and PubMed-verified primary study protocols</div>
+              <h2>18 SRA/ENA BioProjects: Study Design, Control Availability &amp; Sequencing Methodology</h2>
+              <div class="meta-note">Harmonized run-level metadata, control vs. perturbation sample counts, auto-detected strandedness, and PubMed-verified primary protocols</div>
             </div>
           </div>
-          <div class="table-wrap" style="max-height:360px;">
+          <div id="studies-context-svg-wrap" class="svg-track"></div>
+          <div class="table-wrap" style="max-height:340px;">
             <table id="studies-meth-table">
               <thead>
                 <tr>
@@ -604,6 +656,7 @@ PORTAL_BODY_HTML = r"""
               <canvas id="de-canvas" width="700" height="460" style="width:100%;height:auto;display:block;cursor:crosshair;" onmousemove="onDeCanvasHover(event)" onmouseleave="hidePlotTip()" onclick="onDeCanvasClick(event)"></canvas>
             </div>
             <div id="de-quadrant-summary" class="table-guide" style="margin-top:10px;"></div>
+            <div id="de-contrast-overview-svg" class="svg-track" style="margin-top:10px;margin-bottom:0;"></div>
           </div>
 
           <div class="card">
@@ -689,7 +742,8 @@ PORTAL_BODY_HTML = r"""
               </div>
               <button class="btn-subtle" onclick="exportLeadingEdgeCSV()">Export Leading-Edge CSV</button>
             </div>
-            <div class="table-wrap" style="max-height:530px;">
+            <div id="gsea-le-lollipop-wrap" class="svg-track"></div>
+            <div class="table-wrap" style="max-height:410px;">
               <table id="gsea-le-table">
                 <thead>
                   <tr>
@@ -735,7 +789,8 @@ PORTAL_BODY_HTML = r"""
               </div>
               <select id="mod-ora-set" onchange="renderModuleOraTable()"></select>
             </div>
-            <div class="table-wrap" style="max-height:500px;">
+            <div id="mod-ora-dotplot-wrap" class="svg-track"></div>
+            <div class="table-wrap" style="max-height:360px;">
               <table id="mod-ora-table">
                 <thead>
                   <tr>
@@ -784,7 +839,13 @@ PORTAL_BODY_HTML = r"""
                   <option value="reg">TF Regulatory (TF &rarr; Target)</option>
                 </select>
               </label>
-              <label>Focal Hub:
+              <label>Scope:
+                <select id="net-scope-sel" onchange="onNetworkScopeChange()" style="max-width:140px;">
+                  <option value="ego">Focal Gene Hub</option>
+                  <option value="module">Module M01&ndash;M38</option>
+                </select>
+              </label>
+              <label>Focal / Module:
                 <select id="net-focal-sel" onchange="renderNetworkGraph()" style="max-width:175px;"></select>
               </label>
               <label>Max Nodes:
@@ -977,6 +1038,7 @@ PORTAL_BODY_HTML = r"""
               </select>
             </div>
             <div id="mmgbsa-scatter-wrap" class="svg-track"></div>
+            <div id="mmgbsa-energy-decomp-wrap" class="svg-track"></div>
             <h3 style="font-size:0.85rem;margin:10px 0 6px;">Schrödinger SiteMap Binding-Pocket Druggability (Rank-1 Cavities)</h3>
             <div class="table-wrap" style="max-height:210px;">
               <table id="sitemap-table">
@@ -1191,6 +1253,19 @@ PORTAL_BODY_HTML = r"""
             </div>
           </div>
         </div>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>ChEMBL Whole-Cell <i>B. pseudomallei</i> Susceptibility (MIC / MIC90) &amp; 29-Compound MedChem Matrix</h2>
+              <div class="meta-note">Experimental organism-level antibacterial MIC records across K96243, 1026b, clinical isolates, and efflux mutants alongside RDKit CNS MPO &amp; eNTRY descriptors</div>
+            </div>
+            <div class="seg-group">
+              <button class="seg-btn active" id="btn-clin-mat-mpo" onclick="renderClinMatrixMode('mpo',this)">29-Compound CNS MPO &amp; QikProp Table</button>
+              <button class="seg-btn" id="btn-clin-mat-mic" onclick="renderClinMatrixMode('mic',this)">ChEMBL Whole-Cell MICs (220)</button>
+            </div>
+          </div>
+          <div class="table-wrap" style="max-height:310px;" id="clin-bottom-matrix-wrap"></div>
+        </div>
       </div>
 
       <div id="clin-trials" class="subpanel clin-sub">
@@ -1338,7 +1413,7 @@ PORTAL_BODY_HTML = r"""
 
             <div>
               <h3 style="font-size:0.88rem;margin:6px 0 8px;">Exact One-Sided Hypergeometric ORA (N = 6,425 Background, BH-FDR)</h3>
-              <div id="ora-bars-wrap" style="margin-bottom:10px;"></div>
+              <div id="ora-bars-wrap" class="svg-track" style="margin-bottom:10px;"></div>
               <div class="table-wrap" style="max-height:245px;">
                 <table id="ora-results-table">
                   <thead>

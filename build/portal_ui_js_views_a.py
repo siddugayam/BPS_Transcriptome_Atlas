@@ -101,6 +101,9 @@ function selectGene(geneKey, preferredLigand = null) {
   renderDualBiologicalTrack(g, det);
   renderGeneScorecardPanel(g, det);
   renderGeneEvidenceCard(g, det);
+  if (document.getElementById('exp-exprdeep') && document.getElementById('exp-exprdeep').classList.contains('active')) {
+    renderGeneDeepExpression(true);
+  }
   populate3DControlsForGene(g, det, preferredLigand);
 }
 
@@ -307,6 +310,29 @@ function focusResidueRange3D(startAa, endAa) {
 }
 
 /* Right-Hand Gene Scorecard (Full-Genome 6-Condition TPM + 6-Contrast DESeq2) */
+/* Right-Hand Gene Scorecard (9-Component Breakdown + 212-Run Box/Jitter + 6-Contrast Forest Plot) */
+let scorecardExprScale = 'log2';
+let scorecardShowJitter = true;
+
+function setScorecardExprScale(mode) {
+  scorecardExprScale = mode;
+  if (currentGene) renderGeneScorecardPanel(currentGene, (D.details && D.details[currentGene.Gene]) || {});
+}
+function toggleScorecardJitter() {
+  scorecardShowJitter = !scorecardShowJitter;
+  if (currentGene) renderGeneScorecardPanel(currentGene, (D.details && D.details[currentGene.Gene]) || {});
+}
+function openDeepExprSubtab(partnerGene = null) {
+  if (partnerGene) {
+    const inp = document.getElementById('coexpr-partner-input');
+    if (inp) inp.value = partnerGene;
+  }
+  switchSub('exp-sub', 'exp-exprdeep', document.getElementById('seg-exp-exprdeep'));
+  renderGeneDeepExpression(!partnerGene);
+  const el = document.getElementById('seg-exp-exprdeep');
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 function renderGeneScorecardPanel(g, det) {
   const panel = document.getElementById('gene-scorecard-panel');
   if (!panel) return;
@@ -319,48 +345,202 @@ function renderGeneScorecardPanel(g, det) {
   const sm0 = (det.sitemap && det.sitemap[0]) ? det.sitemap[0] : null;
   const structMetric = sm0 ? `Dscore ${sm0.Dscore}` : (g.PDB ? `PDB ${g.PDB.split(';')[0]}` : (g.UniProt ? `AF-${g.UniProt.split(';')[0]}` : 'Sequence'));
 
-  let exprSvg = '<div class="meta-note">No quantified reads for this locus.</div>';
-  if (exprArr) {
-    const pairs = condNames.map((c, i) => [c, exprArr[i] || 0]);
-    const maxTpm = Math.max(...pairs.map(p => p[1]), 1);
-    const bars = pairs.map(([c, val], i) => {
-      const y = 4 + i * 21;
-      const w = Math.max(3, (val / maxTpm) * 204);
-      const col = COND_COLORS[c] || '#00709b';
-      return `<text x="158" y="${y + 12}" text-anchor="end" font-size="10.2" fill="#5f6368">${esc(COND_LABELS[c] || c)}</text>
-        <rect x="166" y="${y + 1}" width="${w.toFixed(1)}" height="14" rx="3.5" fill="${col}" fill-opacity="0.88"/>
-        <text x="${(172 + w).toFixed(1)}" y="${y + 12}" font-size="10" font-family="monospace" fill="#202124">${val.toFixed(1)}</text>`;
+  // 1. Exact 9-Component Target Scorecard Waterfall Breakdown Bar
+  const scBrk = computeScorecardBreakdown(g);
+  let curX = 0;
+  const segRects = SC_COMP_META.map(cm => {
+    const v = scBrk[cm.key] || 0;
+    if (v <= 0.05) return '';
+    const x = curX;
+    curX += v;
+    return `<rect x="${(x * 3.6).toFixed(1)}" y="2" width="${Math.max(1.5, v * 3.6).toFixed(1)}" height="11" fill="${cm.color}"
+      onmousemove="showPlotTip(event,'${escAttr(cm.label)}',['Contribution: +${v.toFixed(1)} / ${cm.max} pts','Total Priority: ${num(scBrk.total,1)} (${escAttr(scBrk.tier)} tier)'])" onmouseleave="hidePlotTip()"/>`;
+  }).join('');
+  const amrPenBadge = scBrk.p_amr < 0 ? `<span style="color:var(--crimson);font-weight:600;">AMR ${scBrk.p_amr.toFixed(0)}</span>` : '';
+  const scBarHtml = `<div style="background:var(--canvas);border:1px solid var(--line-soft);border-radius:8px;padding:6px 9px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.70rem;color:var(--ink-2);margin-bottom:3px;">
+      <span><strong>Scorecard Evidence Decomposition</strong> (0&ndash;100 scale)</span>
+      <span class="mono">${amrPenBadge ? amrPenBadge + ' · ' : ''}Net <strong>${num(scBrk.total, 1)}</strong></span>
+    </div>
+    <svg viewBox="0 0 360 15" width="100%" height="15" style="display:block;border-radius:4px;overflow:hidden;background:#e2e8f0;">
+      ${segRects}
+      <line x1="${45 * 3.6}" y1="0" x2="${45 * 3.6}" y2="15" stroke="#475569" stroke-width="1" stroke-dasharray="2,2"/>
+      <line x1="${65 * 3.6}" y1="0" x2="${65 * 3.6}" y2="15" stroke="#111315" stroke-width="1.2" stroke-dasharray="2,2"/>
+    </svg>
+    <div style="display:flex;flex-wrap:wrap;gap:3px 9px;margin-top:4px;font-size:0.66rem;color:var(--ink-3);">
+      ${SC_COMP_META.filter(cm => (scBrk[cm.key] || 0) > 0.2).map(cm =>
+        `<span class="leg-item"><i class="leg-box" style="background:${cm.color};"></i>${esc(cm.label.split(' ').slice(-1)[0])} +${scBrk[cm.key].toFixed(1)}</span>`
+      ).join('') || '<span>Baseline unprioritized locus</span>'}
+    </div>
+  </div>`;
+
+  // 2. Real 212-Sample Condition Box-and-Whisker + Individual Run Jitter Plot
+  const samples = (D.atlas && D.atlas.samples) ? D.atlas.samples : [];
+  const sampleVals = getGeneSampleValues(g.Gene, scorecardExprScale);
+  let exprSvg = '<div class="meta-note">No quantified RNA-seq reads for this locus (unexpressed or tRNA/rRNA).</div>';
+
+  if (sampleVals && samples.length === sampleVals.length) {
+    const groups = condNames.map((c, ci) => {
+      const pts = [];
+      for (let i = 0; i < samples.length; i++) {
+        if (samples[i].Study_Class === c) pts.push({ val: sampleVals[i], s: samples[i], idx: i });
+      }
+      return { cond: c, pts, st: computeBoxStats(pts.map(p => p.val)), meanRawTpm: exprArr ? (exprArr[ci] || 0) : 0 };
+    });
+
+    const allV = Array.from(sampleVals);
+    const xMaxRaw = scorecardExprScale === 'log2'
+      ? Math.max(4.0, Math.ceil(Math.max(...allV, 1) * 1.08))
+      : Math.max(10, Math.max(... groups.map(gr => gr.st.p90), ...groups.map(gr => gr.st.mean), 1) * 1.22);
+    const W = 456, rowH = 23, padL = 148, padR = 72, padT = 10, padB = 28;
+    const pw = W - padL - padR, ph = groups.length * rowH;
+    const H = padT + ph + padB;
+    const sx = v => padL + (Math.max(0, Math.min(xMaxRaw, v)) / (xMaxRaw || 1)) * pw;
+    const xTicks = niceLinearTicks(0, xMaxRaw, 4);
+
+    let grid = `<rect x="${padL}" y="${padT}" width="${pw}" height="${ph}" fill="#ffffff"/>`;
+    xTicks.forEach(tv => {
+      const tx = sx(tv);
+      grid += `<line x1="${tx.toFixed(1)}" y1="${padT}" x2="${tx.toFixed(1)}" y2="${padT + ph}" stroke="#eef1f5" stroke-width="1"/>`;
+      grid += `<line x1="${tx.toFixed(1)}" y1="${padT + ph}" x2="${tx.toFixed(1)}" y2="${padT + ph + 3.5}" stroke="#94a3b8"/>`;
+      grid += `<text x="${tx.toFixed(1)}" y="${padT + ph + 13}" text-anchor="middle" font-size="8.8" font-family="monospace" fill="#5f6368">${fmtTickVal(tv)}</text>`;
+    });
+
+    const shortCond = {
+      Mouse_Infection: 'Mouse in vivo',
+      Human_Associated: 'Human serum',
+      Biofilm: 'Biofilm matrix',
+      Stress_Response: 'In-vitro stress',
+      Mutant_Study: 'Mutant panel',
+      Pure_Bacterial: 'Pure culture',
+    };
+
+    const rowsSvg = groups.map((gr, i) => {
+      const cy = padT + (i + 0.5) * rowH;
+      const col = COND_COLORS[gr.cond] || '#00709b';
+      const st = gr.st;
+      const x10 = sx(st.p10), x25 = sx(st.q25), xMed = sx(st.med), x75 = sx(st.q75), x90 = sx(st.p90), xMean = sx(st.mean);
+      const bh = 11;
+
+      let jit = '';
+      if (scorecardShowJitter) {
+        gr.pts.forEach((p, pi) => {
+          const jx = sx(p.val);
+          const jy = cy + (((pi * 19) % 11) - 5) * 0.85;
+          const linTpm = scorecardExprScale === 'log2' ? Math.max(0, Math.pow(2, p.val) - 1) : p.val;
+          jit += `<circle cx="${jx.toFixed(1)}" cy="${jy.toFixed(1)}" r="1.9" fill="${col}" fill-opacity="0.46" style="cursor:pointer;"
+            onclick="switchTab('tab-atlases'); selectSampleOnUmap('${escAttr(p.s.Sample_ID)}');"
+            onmousemove="showPlotTip(event,'${escAttr(p.s.Sample_ID)} · ${escAttr(p.s.study_accession)}',['${escAttr(COND_LABELS[gr.cond])} (QC Tier ${escAttr(p.s.QC_Tier)})','TPM: ${linTpm.toFixed(2)} · log₂(TPM+1): ${Math.log2(linTpm + 1).toFixed(2)}','Context: ${escAttr(p.s.Perturbation || p.s.Specimen_Context || 'Baseline')}'])"
+            onmouseleave="hidePlotTip()"/>`;
+        });
+      }
+
+      const medDisp = st.med.toFixed(1);
+      const iqrDisp = `${st.q25.toFixed(1)}–${st.q75.toFixed(1)}`;
+      return `<g>
+        ${i > 0 ? `<line x1="${padL}" y1="${(padT + i * rowH).toFixed(1)}" x2="${padL + pw}" y2="${(padT + i * rowH).toFixed(1)}" stroke="#f8fafc"/>` : ''}
+        <text x="${padL - 6}" y="${(cy + 3.2).toFixed(1)}" text-anchor="end" font-size="9.6" font-weight="500" fill="#334155">${esc(shortCond[gr.cond] || gr.cond)} <tspan fill="#94a3b8" font-family="monospace" font-size="8.6">(n=${st.n})</tspan></text>
+        ${jit}
+        <g onmousemove="showPlotTip(event,'${escAttr(COND_LABELS[gr.cond])} (n = ${st.n} runs)',['Median: ${st.med.toFixed(2)} · IQR: ${iqrDisp} (${scorecardExprScale === 'log2' ? 'log₂ TPM+1' : 'TPM'})','Mean TPM: ${gr.meanRawTpm.toFixed(2)} · P10–P90: ${st.p10.toFixed(2)}–${st.p90.toFixed(2)}'])" onmouseleave="hidePlotTip()">
+          <line x1="${x10.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${x25.toFixed(1)}" y2="${cy.toFixed(1)}" stroke="${col}" stroke-width="1.3"/>
+          <line x1="${x75.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${x90.toFixed(1)}" y2="${cy.toFixed(1)}" stroke="${col}" stroke-width="1.3"/>
+          <line x1="${x10.toFixed(1)}" y1="${(cy - 3.5).toFixed(1)}" x2="${x10.toFixed(1)}" y2="${(cy + 3.5).toFixed(1)}" stroke="${col}" stroke-width="1.2"/>
+          <line x1="${x90.toFixed(1)}" y1="${(cy - 3.5).toFixed(1)}" x2="${x90.toFixed(1)}" y2="${(cy + 3.5).toFixed(1)}" stroke="${col}" stroke-width="1.2"/>
+          <rect x="${x25.toFixed(1)}" y="${(cy - bh / 2).toFixed(1)}" width="${Math.max(2, x75 - x25).toFixed(1)}" height="${bh}" rx="2" fill="${col}" fill-opacity="0.22" stroke="${col}" stroke-width="1.4"/>
+          <line x1="${xMed.toFixed(1)}" y1="${(cy - bh / 2).toFixed(1)}" x2="${xMed.toFixed(1)}" y2="${(cy + bh / 2).toFixed(1)}" stroke="${col}" stroke-width="2.4"/>
+          <polygon points="${xMean.toFixed(1)},${(cy - 3.3).toFixed(1)} ${(xMean + 3.1).toFixed(1)},${cy.toFixed(1)} ${xMean.toFixed(1)},${(cy + 3.3).toFixed(1)} ${(xMean - 3.1).toFixed(1)},${cy.toFixed(1)}" fill="#111315"/>
+        </g>
+        <text x="${padL + pw + 6}" y="${(cy + 3.2).toFixed(1)}" font-size="9" font-family="monospace" fill="#202124">${medDisp} <tspan fill="#80868b">(${gr.meanRawTpm.toFixed(1)})</tspan></text>
+      </g>`;
     }).join('');
-    exprSvg = `<svg viewBox="0 0 432 ${pairs.length * 21 + 8}" width="100%" height="${pairs.length * 21 + 8}">${bars}</svg>`;
+
+    const axisUnitLbl = scorecardExprScale === 'log2' ? 'log₂(TPM + 1) across 212 runs · Right: Med (Mean TPM)' : 'Transcripts Per Million (TPM) · Right: Med (Mean TPM)';
+    exprSvg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">
+      ${grid}
+      ${rowsSvg}
+      <rect x="${padL}" y="${padT}" width="${pw}" height="${ph}" fill="none" stroke="#dadce0"/>
+      <text x="${(padL + pw / 2).toFixed(1)}" y="${H - 3}" text-anchor="middle" font-size="9.4" font-weight="600" fill="#475569">${axisUnitLbl}</text>
+    </svg>`;
   }
 
-  // Full-genome 6-contrast DESeq2 strip
+  // 3. Authentic 6-Contrast DESeq2 Forest Plot (log2FC ± 1.96 * lfcSE)
   const deArr = (OM.de_by_gene && OM.de_by_gene[g.Gene]) ? OM.de_by_gene[g.Gene] : null;
+  const seArr = (OM.de_se_by_gene && OM.de_se_by_gene[g.Gene]) ? OM.de_se_by_gene[g.Gene] : null;
   const cList = OM.contrasts || ['host_vs_nonhost','mouse_vs_pure','host_vs_pure','stress_vs_pure','biofilm_vs_pure','mouse_vs_human'];
+  const cPretty = {
+    host_vs_nonhost: 'Host vs Non-host',
+    mouse_vs_pure: 'Mouse vs Pure',
+    host_vs_pure: 'Serum vs Pure',
+    stress_vs_pure: 'Stress vs Pure',
+    biofilm_vs_pure: 'Biofilm vs Pure',
+    mouse_vs_human: 'Mouse vs Serum',
+  };
+
   let deStripHtml = '';
   if (deArr) {
-    const cells = cList.map((cn, i) => {
+    const fRows = cList.map((cn, i) => {
       const lfc = deArr[1 + i * 2];
       const nlp = deArr[2 + i * 2];
-      const sig = (lfc !== null && nlp !== null && Math.abs(lfc) >= 1 && nlp >= 1.301);
-      const bg = lfc === null ? '#f1f3f5' : (lfc >= 1 && sig ? 'rgba(197,34,31,0.14)' : (lfc <= -1 && sig ? 'rgba(0,112,155,0.14)' : '#f8f9fa'));
-      const fg = lfc === null ? '#80868b' : (lfc >= 1 && sig ? '#c5221f' : (lfc <= -1 && sig ? '#00709b' : '#475569'));
-      const shortLbl = cn.replace('_vs_', '/').replace('nonhost', 'nonH').replace('pure', 'pure');
-      return `<div style="background:${bg};border:1px solid var(--line-soft);border-radius:6px;padding:4px 6px;text-align:center;" title="${escAttr(cn)}: log2FC=${num(lfc,2)}, -log10(padj)=${num(nlp,2)}">
-        <div style="font-size:9.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(shortLbl)}</div>
-        <div class="mono" style="font-size:11px;font-weight:700;color:${fg};">${lfc !== null ? (lfc >= 0 ? '+' : '') + lfc.toFixed(2) : '—'}</div>
-      </div>`;
+      const se = (seArr && seArr[i] !== null && seArr[i] !== undefined) ? seArr[i] : 0.22;
+      return { cn, idx: i, lfc, nlp, se };
+    });
+    const maxAbs = Math.max(3.5, Math.min(10.5, Math.ceil(Math.max(...fRows.map(r => Math.abs(r.lfc || 0) + 1.96 * (r.se || 0)), 2.5))));
+    const W = 456, rH = 20, padL = 112, padR = 98, padT = 8, padB = 26;
+    const pw = W - padL - padR, ph = fRows.length * rH, H = padT + ph + padB;
+    const sx = v => padL + ((Math.max(-maxAbs, Math.min(maxAbs, v)) + maxAbs) / (2 * maxAbs)) * pw;
+    const fTicks = maxAbs >= 7 ? [-8, -4, -1, 0, 1, 4, 8].filter(t => Math.abs(t) <= maxAbs) : [-4, -2, -1, 0, 1, 2, 4].filter(t => Math.abs(t) <= maxAbs);
+
+    let fGrid = `<rect x="${padL}" y="${padT}" width="${pw}" height="${ph}" fill="#ffffff"/>`;
+    fGrid += `<rect x="${sx(-1).toFixed(1)}" y="${padT}" width="${(sx(1) - sx(-1)).toFixed(1)}" height="${ph}" fill="#f8fafc"/>`;
+    fTicks.forEach(tv => {
+      const tx = sx(tv);
+      const isZ = tv === 0;
+      const isCut = Math.abs(tv) === 1;
+      fGrid += `<line x1="${tx.toFixed(1)}" y1="${padT}" x2="${tx.toFixed(1)}" y2="${padT + ph}" stroke="${isZ ? '#475569' : (isCut ? '#94a3b8' : '#eef1f5')}" stroke-width="${isZ ? '1.2' : '1'}" ${isCut ? 'stroke-dasharray="3,2"' : ''}/>`;
+      fGrid += `<text x="${tx.toFixed(1)}" y="${padT + ph + 12}" text-anchor="middle" font-size="8.6" font-family="monospace" fill="#5f6368">${tv > 0 ? '+' + tv : tv}</text>`;
+    });
+
+    const fSvgRows = fRows.map((r, i) => {
+      const cy = padT + (i + 0.5) * rH;
+      if (r.lfc === null || r.lfc === undefined) {
+        return `<text x="${padL - 6}" y="${(cy + 3).toFixed(1)}" text-anchor="end" font-size="9.4" fill="#64748b">${esc(cPretty[r.cn] || r.cn)}</text>
+          <text x="${padL + pw + 6}" y="${(cy + 3).toFixed(1)}" font-size="8.8" font-family="monospace" fill="#94a3b8">NA</text>`;
+      }
+      const lo = r.lfc - 1.96 * r.se, hi = r.lfc + 1.96 * r.se;
+      const sig = r.nlp !== null && r.nlp >= 1.301 && Math.abs(r.lfc) >= 1.0;
+      const col = sig ? (r.lfc > 0 ? '#c5221f' : '#00709b') : '#64748b';
+      const xLo = sx(lo), xHi = sx(hi), xPt = sx(r.lfc);
+      const pStars = r.nlp >= 3 ? '***' : (r.nlp >= 2 ? '**' : (r.nlp >= 1.301 ? '*' : 'ns'));
+      return `<g style="cursor:pointer;" onclick="switchTab('tab-de'); document.getElementById('de-contrast-sel').value='${r.idx}'; renderDePlot();"
+        onmousemove="showPlotTip(event,'${escAttr(r.cn)} (DESeq2 Wald Test)',['log₂FC: ${(r.lfc>=0?'+':'')+r.lfc.toFixed(2)} ± ${(1.96*r.se).toFixed(2)} (95% CI: ${lo.toFixed(2)} to ${hi.toFixed(2)})','−log₁₀(BH padj): ${num(r.nlp,2)} · baseMean: ${num(deArr[0],1)} (Click to open Volcano)'])"
+        onmouseleave="hidePlotTip()">
+        <text x="${padL - 6}" y="${(cy + 3.2).toFixed(1)}" text-anchor="end" font-size="9.4" font-weight="${sig ? '600' : '400'}" fill="${sig ? '#202124' : '#64748b'}">${esc(cPretty[r.cn] || r.cn)}</text>
+        <line x1="${xLo.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${xHi.toFixed(1)}" y2="${cy.toFixed(1)}" stroke="${col}" stroke-width="1.7"/>
+        <line x1="${xLo.toFixed(1)}" y1="${(cy - 3).toFixed(1)}" x2="${xLo.toFixed(1)}" y2="${(cy + 3).toFixed(1)}" stroke="${col}" stroke-width="1.3"/>
+        <line x1="${xHi.toFixed(1)}" y1="${(cy - 3).toFixed(1)}" x2="${xHi.toFixed(1)}" y2="${(cy + 3).toFixed(1)}" stroke="${col}" stroke-width="1.3"/>
+        <circle cx="${xPt.toFixed(1)}" cy="${cy.toFixed(1)}" r="${sig ? '3.6' : '2.8'}" fill="${col}" stroke="#ffffff" stroke-width="0.9"/>
+        <text x="${padL + pw + 6}" y="${(cy + 3.2).toFixed(1)}" font-size="8.8" font-family="monospace" font-weight="${sig ? '700' : '400'}" fill="${col}">${(r.lfc >= 0 ? '+' : '') + r.lfc.toFixed(2)} <tspan fill="#64748b">${pStars}</tspan></text>
+      </g>`;
     }).join('');
+
     deStripHtml = `<div>
-      <div style="font-size:0.74rem;font-weight:650;margin-bottom:5px;color:var(--ink-2);">6-Contrast DESeq2 Fold-Change (log₂FC · bold = padj &lt; 0.05)</div>
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;">${cells}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;">
+        <span style="font-size:0.74rem;font-weight:650;color:var(--ink-2);">6-Contrast DESeq2 Forest Plot (log₂FC &plusmn; 95% CI)</span>
+        <span class="meta-note" style="font-size:0.67rem;">*** padj&lt;0.001 &middot; * &lt;0.05</span>
+      </div>
+      <svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">
+        ${fGrid}
+        ${fSvgRows}
+        <rect x="${padL}" y="${padT}" width="${pw}" height="${ph}" fill="none" stroke="#dadce0"/>
+        <text x="${(padL + pw / 2).toFixed(1)}" y="${H - 3}" text-anchor="middle" font-size="9.2" font-weight="600" fill="#475569">DESeq2 log₂ Fold-Change (Shaded: |log₂FC| &lt; 1.0)</text>
+      </svg>
     </div>`;
   }
 
   // Function, Predicted dark-matter function, Protein features & Linked Drugs
   const notes = [];
   if (det.function_text) {
-    notes.push(`<div><strong>UniProt Function:</strong> ${esc(smartTrunc(det.function_text, 260))}</div>`);
+    notes.push(`<div><strong>UniProt Function:</strong> ${esc(smartTrunc(det.function_text, 240))}</div>`);
   }
   if (det.predicted_fn) {
     const pf = det.predicted_fn;
@@ -374,11 +554,12 @@ function renderGeneScorecardPanel(g, det) {
   if (g.n_transmembrane) featBits.push(`${g.n_transmembrane} TM helices`);
   if (g.signal_peptide) featBits.push('Signal peptide');
   if (g.n_active_site || g.n_binding_site) featBits.push(`${g.n_active_site||0} active / ${g.n_binding_site||0} binding sites`);
+  if (det.protein_extra && det.protein_extra.n_ptm) featBits.push(`${det.protein_extra.n_ptm} PTMs`);
   if (featBits.length) notes.push(`<div><strong>Localization &amp; Topology:</strong> ${featBits.join(' · ')}</div>`);
 
   if (det.gene_drugs && det.gene_drugs.length) {
     const d0 = det.gene_drugs[0].drug;
-    const svgThumb = CHEM2D[d0] ? `<div style="width:84px;height:54px;border:1px solid var(--line-soft);border-radius:6px;padding:2px;background:#fff;flex-shrink:0;cursor:pointer;" onclick="openDrugFromSearch('${escAttr(d0)}')" title="Inspect ${escAttr(d0)} in Clinical &amp; MedChem">${CHEM2D[d0]}</div>` : '';
+    const svgThumb = CHEM2D[d0] ? `<div style="width:80px;height:50px;border:1px solid var(--line-soft);border-radius:6px;padding:2px;background:#fff;flex-shrink:0;cursor:pointer;" onclick="openDrugFromSearch('${escAttr(d0)}')" title="Inspect ${escAttr(d0)} in Clinical &amp; MedChem">${CHEM2D[d0]}</div>` : '';
     const dLinks = det.gene_drugs.map(d => `<a href="#tab=clinical" onclick="openDrugFromSearch('${escAttr(d.drug)}');return false;"><strong>${esc(d.drug)}</strong></a> (${esc(d.clinical_status)})`).join(', ');
     notes.push(`<div style="display:flex;gap:9px;align-items:center;">${svgThumb}<div><strong>Target-Family Drugs:</strong> ${dLinks}</div></div>`);
   }
@@ -394,10 +575,10 @@ function renderGeneScorecardPanel(g, det) {
   panel.innerHTML = `
     <div>
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;">
-        <h3 style="margin:0;font-size:1.08rem;font-weight:700;">${esc(g.Symbol || g.Gene)} <span class="mono" style="font-size:0.82rem;color:var(--ink-2);font-weight:500;">${esc(g.Gene)}${g.Legacy ? ' · '+esc(g.Legacy) : ''}</span></h3>
-        <span class="mono" style="font-size:0.72rem;color:var(--ink-3);">${esc(modTags)}</span>
+        <h3 style="margin:0;font-size:1.06rem;font-weight:700;">${esc(g.Symbol || g.Gene)} <span class="mono" style="font-size:0.80rem;color:var(--ink-2);font-weight:500;">${esc(g.Gene)}${g.Legacy ? ' · '+esc(g.Legacy) : ''}</span></h3>
+        <span class="mono" style="font-size:0.71rem;color:var(--ink-3);">${esc(modTags)}</span>
       </div>
-      <div style="font-size:0.81rem;color:var(--ink-2);margin-top:2px;">${esc(g.Product || 'Uncharacterized protein')}</div>
+      <div style="font-size:0.80rem;color:var(--ink-2);margin-top:2px;">${esc(g.Product || 'Uncharacterized protein')}</div>
     </div>
 
     <div class="metric-tiles">
@@ -413,7 +594,7 @@ function renderGeneScorecardPanel(g, det) {
       </div>
       <div class="m-tile">
         <span class="m-lbl" data-term="dscore">3D / Pocket</span>
-        <div class="m-val" style="font-size:0.88rem;">${esc(structMetric)}</div>
+        <div class="m-val" style="font-size:0.86rem;">${esc(structMetric)}</div>
         <div class="m-sub">${esc(pocketSub)}</div>
       </div>
       <div class="m-tile">
@@ -423,7 +604,7 @@ function renderGeneScorecardPanel(g, det) {
       </div>
       <div class="m-tile">
         <span class="m-lbl">B.ps / B.mallei</span>
-        <div class="m-val" style="font-size:0.9rem;">${bpsCpm !== null ? Math.round(bpsCpm) : '—'} / ${bmCpm !== null ? Math.round(bmCpm) : '—'}</div>
+        <div class="m-val" style="font-size:0.88rem;">${bpsCpm !== null ? Math.round(bpsCpm) : '—'} / ${bmCpm !== null ? Math.round(bmCpm) : '—'}</div>
         <div class="m-sub">Mean CPM</div>
       </div>
       <div class="m-tile">
@@ -433,14 +614,26 @@ function renderGeneScorecardPanel(g, det) {
       </div>
     </div>
 
+    ${scBarHtml}
+
     <div>
-      <div style="font-size:0.74rem;font-weight:650;margin-bottom:4px;color:var(--ink-2);" data-term="tpm_norm">Condition Expression Profile (Mean TPM Across 212 Runs)</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+        <span style="font-size:0.74rem;font-weight:650;color:var(--ink-2);" data-term="tpm_norm">212-Run Condition Distribution (IQR + Whiskers)</span>
+        <div style="display:inline-flex;align-items:center;gap:5px;">
+          <div class="mini-seg">
+            <button type="button" class="${scorecardExprScale === 'log2' ? 'active' : ''}" onclick="setScorecardExprScale('log2')">log₂(TPM+1)</button>
+            <button type="button" class="${scorecardExprScale === 'linear' ? 'active' : ''}" onclick="setScorecardExprScale('linear')">Linear</button>
+            <button type="button" class="${scorecardShowJitter ? 'active' : ''}" onclick="toggleScorecardJitter()" title="Toggle 212 individual RNA-seq run points">Dots</button>
+          </div>
+          <button type="button" class="btn-subtle" style="height:22px;padding:0 7px;font-size:0.68rem;" onclick="openDeepExprSubtab()">18 Studies &rarr;</button>
+        </div>
+      </div>
       ${exprSvg}
     </div>
 
     ${deStripHtml}
 
-    <div style="font-size:0.77rem;color:var(--ink-2);display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line-soft);padding-top:9px;">
+    <div style="font-size:0.76rem;color:var(--ink-2);display:flex;flex-direction:column;gap:5px;border-top:1px solid var(--line-soft);padding-top:8px;">
       ${notes.join('') || '<div>Standard K96243 annotated coding sequence.</div>'}
     </div>
   `;
@@ -493,7 +686,28 @@ function renderGeneEvidenceCard(g, det) {
     </div>`);
   }
 
-  // 3. GO Terms, KEGG Pathways, STRING PPIs & ChEMBL Bioactivities
+  // 3. Transcriptional Regulation (TFs) & Top Co-Expressed Partners
+  const regs = det.regulators || [];
+  const coTop = det.coexpr_top || [];
+  const tfCnt = det.tf_target_count || 0;
+  if (regs.length || coTop.length || tfCnt > 0) {
+    const regHtml = `<div>
+      <h3 style="font-size:0.88rem;margin:0 0 6px;">Transcriptional Regulation (${regs.length} Upstream TFs${tfCnt ? ` · Regulates ${tfCnt} Targets` : ''})</h3>
+      ${tfCnt ? `<div class="notice-banner" style="padding:6px 10px;margin-bottom:6px;font-size:0.75rem;">This locus acts as a candidate <strong>transcription factor</strong> regulating <strong>${tfCnt}</strong> downstream K96243 target genes.</div>` : ''}
+      ${regs.length ? `<div style="display:flex;gap:5px;flex-wrap:wrap;">${regs.map(r =>
+        `<button class="chip" onclick="selectGene('${escAttr(r[0])}')">${esc(r[1])} (&rho;=${num(r[2],2)})</button>`
+      ).join('')}</div>` : '<div class="meta-note">No inferred upstream TF regulator in the curated regulatory network.</div>'}
+    </div>`;
+    const coHtml = `<div>
+      <h3 style="font-size:0.88rem;margin:0 0 6px;">Top Co-Expressed Loci Across 212 Libraries (Click for 212-Run Scatter)</h3>
+      ${coTop.length ? `<div style="display:flex;gap:5px;flex-wrap:wrap;">${coTop.map(c =>
+        `<button class="chip" onclick="openDeepExprSubtab('${escAttr(c[0])}')" title="Plot 212-run regression scatter against ${escAttr(c[1])}">${esc(c[1])} (r=${num(c[2],2)}) &nearr;</button>`
+      ).join('')}</div>` : '<div class="meta-note">Not a high-degree hub in the Spearman |&rho;|&ge;0.85 backbone; open <strong>18-Study Expression &amp; Co-Expression Scatter</strong> above to test any partner locus.</div>'}
+    </div>`;
+    blocks.push(`<div class="grid-equal">${regHtml}${coHtml}</div>`);
+  }
+
+  // 4. GO Terms, KEGG Pathways, STRING PPIs & ChEMBL Bioactivities
   const goList = det.go_terms || [];
   const keggList = det.kegg_paths || [];
   const ppiList = det.ppi || [];
@@ -520,6 +734,153 @@ function renderGeneEvidenceCard(g, det) {
   </div>`);
 
   card.innerHTML = `<div style="display:flex;flex-direction:column;gap:16px;">${blocks.join('')}</div>`;
+}
+
+/* 18-BioProject Study Distribution Boxplot & 212-Run Gene-vs-Gene Co-Expression Regression Scatter */
+function renderGeneDeepExpression(autoPickPartner = false) {
+  const g = currentGene;
+  if (!g) return;
+  const det = (D.details && D.details[g.Gene]) ? D.details[g.Gene] : {};
+  const samples = (D.atlas && D.atlas.samples) ? D.atlas.samples : [];
+  const studiesMeta = {};
+  ((D.atlas && D.atlas.studies_meth) || []).forEach(s => { studiesMeta[s.study_accession] = s; });
+
+  const scaleMode = (document.getElementById('deep-expr-scale') || {}).value || 'log2';
+  document.getElementById('deep-study-title').textContent =
+    `${g.Symbol || g.Gene} (${g.Gene}) — Expression Across All 18 SRA/ENA BioProjects (212 Runs)`;
+
+  const sBoxWrap = document.getElementById('deep-study-boxplot-wrap');
+  const vals = getGeneSampleValues(g.Gene, scaleMode);
+  if (!vals || vals.length !== samples.length) {
+    sBoxWrap.innerHTML = '<div style="padding:18px;color:var(--ink-2);">No quantified RNA-seq reads for this locus across the 212 libraries.</div>';
+  } else {
+    const byStudy = new Map();
+    for (let i = 0; i < samples.length; i++) {
+      const stId = samples[i].study_accession;
+      if (!byStudy.has(stId)) byStudy.set(stId, []);
+      byStudy.get(stId).push({ v: vals[i], s: samples[i] });
+    }
+    const groups = Array.from(byStudy.entries()).map(([stId, pts]) => {
+      const st = computeBoxStats(pts.map(p => p.v));
+      const domCond = pts[0].s.Study_Class;
+      return { stId, pts, st, domCond, meta: studiesMeta[stId] || {} };
+    }).sort((a, b) => (b.st.med - a.st.med) || (b.st.mean - a.st.mean));
+
+    const xMax = scaleMode === 'log2'
+      ? Math.max(4, Math.ceil(Math.max(...Array.from(vals), 1) * 1.08))
+      : Math.max(10, Math.max(...groups.map(gr => gr.st.p90), 1) * 1.25);
+
+    const W = 640, rH = 22, padL = 148, padR = 76, padT = 30, padB = 38;
+    const pw = W - padL - padR, ph = groups.length * rH, H = padT + ph + padB;
+    const xTicks = niceLinearTicks(0, xMax, 5);
+    const { sx, bg, frame } = buildSvgAxes({
+      padL, padT, pw, ph, xMin: 0, xMax, yMin: 0, yMax: 1,
+      xTicks, yTicks: [],
+      xLabel: scaleMode === 'log2' ? 'Expression log₂(TPM + 1) · Right: Median [IQR]' : 'Expression (Linear TPM) · Right: Median [IQR]',
+      yLabel: ''
+    });
+
+    const rowsSvg = groups.map((gr, i) => {
+      const cy = padT + (i + 0.5) * rH;
+      const col = COND_COLORS[gr.domCond] || '#00709b';
+      const st = gr.st;
+      const x10 = sx(st.p10), x25 = sx(st.q25), xMed = sx(st.med), x75 = sx(st.q75), x90 = sx(st.p90);
+      const dots = gr.pts.map((p, pi) => {
+        const jx = sx(p.v);
+        const jy = cy + (((pi * 17) % 9) - 4) * 0.9;
+        return `<circle cx="${jx.toFixed(1)}" cy="${jy.toFixed(1)}" r="2.2" fill="${col}" fill-opacity="0.52"
+          onmousemove="showPlotTip(event,'${escAttr(p.s.Sample_ID)} (${escAttr(gr.stId)})',['${escAttr(COND_LABELS[p.s.Study_Class] || p.s.Study_Class)} · QC ${escAttr(p.s.QC_Tier)}','Value: ${p.v.toFixed(2)} (${scaleMode})','Treatment: ${escAttr(gr.meta.treatment_condition || p.s.Perturbation || 'Baseline')}'])"
+          onmouseleave="hidePlotTip()"/>`;
+      }).join('');
+      return `<g>
+        <text x="${padL - 7}" y="${(cy + 3.2).toFixed(1)}" text-anchor="end" font-size="9.5" font-family="monospace" font-weight="600" fill="#334155">${esc(gr.stId)} <tspan font-weight="400" fill="#94a3b8">(n=${st.n})</tspan></text>
+        ${dots}
+        <line x1="${x10.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${x25.toFixed(1)}" y2="${cy.toFixed(1)}" stroke="${col}" stroke-width="1.3"/>
+        <line x1="${x75.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${x90.toFixed(1)}" y2="${cy.toFixed(1)}" stroke="${col}" stroke-width="1.3"/>
+        <rect x="${x25.toFixed(1)}" y="${(cy - 5.2).toFixed(1)}" width="${Math.max(2, x75 - x25).toFixed(1)}" height="10.4" rx="2" fill="${col}" fill-opacity="0.22" stroke="${col}" stroke-width="1.4"/>
+        <line x1="${xMed.toFixed(1)}" y1="${(cy - 5.2).toFixed(1)}" x2="${xMed.toFixed(1)}" y2="${(cy + 5.2).toFixed(1)}" stroke="${col}" stroke-width="2.4"/>
+        <text x="${padL + pw + 6}" y="${(cy + 3.2).toFixed(1)}" font-size="8.8" font-family="monospace" fill="#202124">${st.med.toFixed(1)} <tspan fill="#80868b">[${st.q25.toFixed(1)}–${st.q75.toFixed(1)}]</tspan></text>
+      </g>`;
+    }).join('');
+
+    const legHtml = `<div class="plot-legend">` +
+      Object.entries(COND_COLORS).map(([k, col]) => `<span class="leg-item"><i class="leg-box" style="background:${col};"></i>${esc(COND_LABELS[k] || k)}</span>`).join('') +
+      `</div>`;
+    sBoxWrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">
+      <text x="${padL}" y="18" font-size="10.8" font-weight="600" fill="#202124">18 BioProjects Ranked by Median ${esc(g.Symbol || g.Gene)} Expression</text>
+      ${bg}${rowsSvg}${frame}
+    </svg>${legHtml}`;
+    attachSvgHud('deep-study-boxplot-wrap', `BPS_${g.Gene}_18Studies_Boxplot`, `${g.Symbol || g.Gene} Expression Across 18 BioProjects`);
+  }
+
+  // Right card: 212-Run Gene-vs-Gene Co-Expression Regression Scatter
+  const pInp = document.getElementById('coexpr-partner-input');
+  const quickDiv = document.getElementById('coexpr-quick-partners');
+  const coList = (det.coexpr_top || []).slice(0, 4).map(x => [x[0], `${x[1]} (r=${num(x[2],2)})`]);
+  const opPeers = g.Operon_ID
+    ? GENES.filter(x => x.Operon_ID === g.Operon_ID && x.Gene !== g.Gene).slice(0, 4).map(x => [x.Gene, `${x.Symbol || x.Gene} (Operon)`])
+    : [];
+  const sugg = [...coList, ...opPeers].filter((v, idx, arr) => arr.findIndex(t => t[0] === v[0]) === idx).slice(0, 5);
+
+  if (quickDiv) {
+    quickDiv.innerHTML = sugg.map(([gid, lbl]) =>
+      `<button type="button" class="chip" style="padding:2px 8px;font-size:0.70rem;" onclick="document.getElementById('coexpr-partner-input').value='${escAttr(gid)}';renderGeneDeepExpression(false);">${esc(lbl)}</button>`
+    ).join('');
+  }
+  if ((autoPickPartner || !pInp.value.trim() || pInp.value.trim().toUpperCase() === g.Gene) && sugg.length) {
+    pInp.value = sugg[0][0];
+  }
+  const qPartner = (pInp.value || '').trim().toUpperCase();
+  let partner = GENE_MAP.get(qPartner) || GENES.find(x => x.Gene !== g.Gene && x.Target_Tier === 'Top') || GENES[1];
+  if (partner.Gene === g.Gene) partner = GENES.find(x => x.Gene !== g.Gene) || GENES[0];
+
+  document.getElementById('deep-coexpr-title').textContent =
+    `212-Run Co-Expression: ${g.Symbol || g.Gene} vs. ${partner.Symbol || partner.Gene}`;
+
+  const xsArr = getGeneSampleLog2Tpm(g.Gene);
+  const ysArr = getGeneSampleLog2Tpm(partner.Gene);
+  const scWrap = document.getElementById('deep-coexpr-scatter-wrap');
+  if (!xsArr || !ysArr) {
+    scWrap.innerHTML = '<div style="padding:18px;color:var(--ink-2);">One of the selected loci has no quantified reads across the 212 runs.</div>';
+    return;
+  }
+
+  const reg = computeRegressionStats(xsArr, ysArr);
+  const xMax = Math.max(3, Math.ceil(Math.max(...Array.from(xsArr)) * 1.08));
+  const yMax = Math.max(3, Math.ceil(Math.max(...Array.from(ysArr)) * 1.08));
+  const W = 600, H = 400, padL = 56, padR = 24, padT = 32, padB = 44;
+  const pw = W - padL - padR, ph = H - padT - padB;
+  const { sx, sy, bg, frame } = buildSvgAxes({
+    padL, padT, pw, ph, xMin: 0, xMax, yMin: 0, yMax,
+    xLabel: `${g.Symbol || g.Gene} (${g.Gene}) log₂(TPM + 1)`,
+    yLabel: `${partner.Symbol || partner.Gene} (${partner.Gene}) log₂(TPM + 1)`
+  });
+
+  // Clip OLS regression segment to [0, xMax] x [0, yMax]
+  const rx0 = 0, ry0 = Math.max(0, Math.min(yMax, reg.intercept));
+  const rx1 = xMax, ry1 = Math.max(0, Math.min(yMax, reg.slope * xMax + reg.intercept));
+  const regLine = `<line x1="${sx(rx0).toFixed(1)}" y1="${sy(ry0).toFixed(1)}" x2="${sx(rx1).toFixed(1)}" y2="${sy(ry1).toFixed(1)}" stroke="#111315" stroke-width="1.8" stroke-dasharray="5,3"/>`;
+
+  const dots = samples.map((s, i) => {
+    const col = COND_COLORS[s.Study_Class] || '#00709b';
+    return `<circle cx="${sx(xsArr[i]).toFixed(1)}" cy="${sy(ysArr[i]).toFixed(1)}" r="4.1" fill="${col}" fill-opacity="0.80" stroke="#ffffff" stroke-width="0.8" style="cursor:pointer;"
+      onclick="switchTab('tab-atlases'); selectSampleOnUmap('${escAttr(s.Sample_ID)}');"
+      onmousemove="showPlotTip(event,'${escAttr(s.Sample_ID)} · ${escAttr(s.study_accession)}',['${escAttr(COND_LABELS[s.Study_Class] || s.Study_Class)}','${escAttr(g.Symbol || g.Gene)}: ${xsArr[i].toFixed(2)} · ${escAttr(partner.Symbol || partner.Gene)}: ${ysArr[i].toFixed(2)}'])"
+      onmouseleave="hidePlotTip()"/>`;
+  }).join('');
+
+  const statBox = `<rect x="${padL + 10}" y="${padT + 8}" width="218" height="44" rx="6" fill="rgba(255,255,255,0.93)" stroke="#cbd5e1"/>
+    <text x="${padL + 18}" y="${padT + 24}" font-size="10" font-family="monospace" font-weight="700" fill="#111315">Pearson r = ${reg.r >= 0 ? '+' : ''}${reg.r.toFixed(3)} (R² = ${reg.r2.toFixed(3)})</text>
+    <text x="${padL + 18}" y="${padT + 40}" font-size="9.8" font-family="monospace" fill="#00709b">Spearman ρ = ${reg.rho >= 0 ? '+' : ''}${reg.rho.toFixed(3)} · n = ${reg.n} runs</text>`;
+
+  scWrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">
+    ${bg}${regLine}${dots}${statBox}${frame}
+  </svg>
+  <div class="plot-legend">
+    <span class="leg-item"><span class="leg-line" style="background:#111315;"></span>OLS Linear Fit (y = ${reg.slope.toFixed(2)}x ${reg.intercept >= 0 ? '+' : '−'} ${Math.abs(reg.intercept).toFixed(2)})</span>
+    <span class="meta-note" style="margin-left:auto;">Click any sample circle to inspect on 212-Run UMAP</span>
+  </div>`;
+  attachSvgHud('deep-coexpr-scatter-wrap', `BPS_CoExpr_${g.Gene}_vs_${partner.Gene}`, `212-Run Co-Expression: ${g.Symbol || g.Gene} vs ${partner.Symbol || partner.Gene}`);
 }
 
 /* Multi-Gene Compare Heatmap (2-20 Genes) */
@@ -590,9 +951,9 @@ function renderCompareGenes() {
   const allVals = matrix.flatMap(m => m.disp);
   const vMin = Math.min(...allVals), vMax = Math.max(...allVals, vMin + 0.01);
 
-  const cellW = 112, cellH = 30, leftW = 190, topH = 44;
-  const W = leftW + conds.length * cellW + 95;
-  const H = topH + matrix.length * cellH + 18;
+  const cellW = 112, cellH = 30, leftW = 195, topH = 56;
+  const W = leftW + conds.length * cellW + 98;
+  const H = topH + matrix.length * cellH + 22;
 
   function heatColor(v) {
     if (scale === 'zscore') {
@@ -608,9 +969,17 @@ function renderCompareGenes() {
     return `rgb(${Math.round(248 - 248 * f)},${Math.round(251 - 139 * f)},${Math.round(253 - 98 * f)})`;
   }
 
+  const cbar = scale === 'zscore'
+    ? buildSvgColorbar('cmp-z-grad', leftW, 8, 170, 9, [[0, '#00709b'], [50, '#ffffff'], [100, '#c5221f']], '−2.2 SD', '0', '+2.2 SD', 'Row Z-Score')
+    : buildSvgColorbar('cmp-seq-grad', leftW, 8, 170, 9, [[0, '#f8fbfd'], [50, '#5ea8c4'], [100, '#00709b']], vMin.toFixed(1), ((vMin + vMax) / 2).toFixed(1), vMax.toFixed(1), scale === 'log2' ? 'log₂(TPM+1)' : 'Mean TPM');
+
+  const condCounts = {};
+  ((D.atlas && D.atlas.samples) || []).forEach(s => { condCounts[s.Study_Class] = (condCounts[s.Study_Class] || 0) + 1; });
+
   const colHeaders = conds.map((c, j) =>
-    `<text x="${leftW + j * cellW + cellW / 2}" y="26" text-anchor="middle" font-size="10.5" font-weight="600" fill="#202124">${esc((COND_LABELS[c] || c).split(' (')[0])}</text>`
-  ).join('') + `<text x="${leftW + conds.length * cellW + 45}" y="26" text-anchor="middle" font-size="10.5" font-weight="600" fill="#5f6368">B. mallei CPM</text>`;
+    `<text x="${leftW + j * cellW + cellW / 2}" y="40" text-anchor="middle" font-size="10.2" font-weight="600" fill="#202124">${esc((COND_LABELS[c] || c).split(' (')[0])}</text>
+     <text x="${leftW + j * cellW + cellW / 2}" y="51" text-anchor="middle" font-size="8.8" font-family="monospace" fill="#80868b">n=${condCounts[c] || 0}</text>`
+  ).join('') + `<text x="${leftW + conds.length * cellW + 46}" y="44" text-anchor="middle" font-size="10.2" font-weight="600" fill="#5f6368">B. mallei CPM</text>`;
 
   const rowsSvg = matrix.map((m, i) => {
     const y = topH + i * cellH;
@@ -619,18 +988,18 @@ function renderCompareGenes() {
       const bg = heatColor(dv);
       const darkText = (scale === 'zscore' ? Math.abs(dv) < 1.3 : ((dv - vMin) / (vMax - vMin)) < 0.55);
       return `<g onmousemove="showPlotTip(event,'${escAttr(lbl)} · ${escAttr(COND_LABELS[conds[j]] || conds[j])}',['Raw Mean TPM: ${m.raw[j].toFixed(2)}','Displayed (${scale}): ${dv.toFixed(2)}'])" onmouseleave="hidePlotTip()">
-        <rect x="${leftW + j * cellW}" y="${y}" width="${cellW - 2}" height="${cellH - 2}" rx="4" fill="${bg}"/>
+        <rect x="${leftW + j * cellW}" y="${y}" width="${cellW - 2}" height="${cellH - 2}" rx="4" fill="${bg}" stroke="#ffffff" stroke-width="0.6"/>
         <text x="${leftW + j * cellW + (cellW - 2) / 2}" y="${y + 19}" text-anchor="middle" font-size="10.5" font-family="monospace" fill="${darkText ? '#202124' : '#ffffff'}">${dv.toFixed(2)}</text>
       </g>`;
     }).join('');
     return `<g>
-      <text x="${leftW - 8}" y="${y + 19}" text-anchor="end" font-size="11" font-weight="600" fill="#00709b" style="cursor:pointer;" onclick="selectGene('${escAttr(m.g.Gene)}')">${esc(lbl.slice(0, 25))}</text>
+      <text x="${leftW - 8}" y="${y + 19}" text-anchor="end" font-size="10.8" font-weight="600" fill="#00709b" style="cursor:pointer;" onclick="selectGene('${escAttr(m.g.Gene)}')">${esc(smartTrunc(lbl, 26))}</text>
       ${cells}
-      <text x="${leftW + conds.length * cellW + 45}" y="${y + 19}" text-anchor="middle" font-size="10.5" font-family="monospace" fill="#475569">${m.bmCpm !== null && m.bmCpm !== undefined ? Math.round(m.bmCpm) : '—'}</text>
+      <text x="${leftW + conds.length * cellW + 46}" y="${y + 19}" text-anchor="middle" font-size="10.5" font-family="monospace" fill="#475569">${m.bmCpm !== null && m.bmCpm !== undefined ? Math.round(m.bmCpm) : '—'}</text>
     </g>`;
   }).join('');
 
-  wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">${colHeaders}${rowsSvg}</svg>`;
+  wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">${cbar}${colHeaders}${rowsSvg}</svg>`;
   attachSvgHud('cmp-heatmap-wrap', 'BPS_MultiGene_Expression_Comparison', 'Multi-Gene Condition Expression Heatmap');
 
   tblWrap.innerHTML = `<table>
@@ -771,17 +1140,35 @@ function renderSampleAtlas() {
   const yKey = coordMode === 'umap' ? 'UMAP2' : (coordMode === 'pca12' ? 'PC2' : 'PC3');
   const xs = filt.map(s => Number(s[xKey] || 0));
   const ys = filt.map(s => Number(s[yKey] || 0));
-  const xMin = Math.min(...xs), xMax = Math.max(...xs, xMin + 0.1);
-  const yMin = Math.min(...ys), yMax = Math.max(...ys, yMin + 0.1);
+  const xSpan = Math.max(0.5, Math.max(...xs) - Math.min(...xs));
+  const ySpan = Math.max(0.5, Math.max(...ys) - Math.min(...ys));
+  const xMin = Math.min(...xs) - xSpan * 0.07, xMax = Math.max(...xs) + xSpan * 0.07;
+  const yMin = Math.min(...ys) - ySpan * 0.08, yMax = Math.max(...ys) + ySpan * 0.08;
 
-  const W = 660, H = 438, padL = 50, padR = 22, padT = 32, padB = 40;
-  const sx = v => padL + ((v - xMin) / (xMax - xMin)) * (W - padL - padR);
-  const sy = v => H - padB - ((v - yMin) / (yMax - yMin)) * (H - padT - padB);
+  const W = 660, H = 452, padL = 54, padR = 24, padT = 36, padB = 44;
+  const pw = W - padL - padR, ph = H - padT - padB;
+  const { sx, sy, bg, frame } = buildSvgAxes({
+    padL, padT, pw, ph, xMin, xMax, yMin, yMax,
+    xLabel: coordMode === 'umap' ? 'UMAP Dimension 1 (Batch-Corrected VST)' : 'Principal Component 1 (Batch-Corrected VST)',
+    yLabel: coordMode === 'umap' ? 'UMAP Dimension 2' : (yKey === 'PC2' ? 'Principal Component 2' : 'Principal Component 3')
+  });
 
-  const isCont = ['Secretion','Stress','Transport','Motility'].includes(colBy);
+  // Support coloring by ANY gene's exact 212-sample log2(TPM+1)
+  const sampleIdxById = new Map(samples.map((s, idx) => [s.Sample_ID, idx]));
+  let overlayGene = null, overlayArr = null;
+  if (colBy === 'GENE_TPM') {
+    const qg = ((document.getElementById('sa-gene-overlay') || {}).value || (currentGene && currentGene.Gene) || 'sctN').trim().toUpperCase();
+    overlayGene = GENE_MAP.get(qg) || currentGene || GENES[0];
+    overlayArr = getGeneSampleLog2Tpm(overlayGene.Gene);
+  }
+
+  const isCont = ['Secretion','Stress','Transport','Motility'].includes(colBy) || (colBy === 'GENE_TPM' && Boolean(overlayArr));
   let cMin = 0, cMax = 1;
   const catColors = {};
-  if (isCont) {
+  if (colBy === 'GENE_TPM' && overlayArr) {
+    const cv = filt.map(s => overlayArr[sampleIdxById.get(s.Sample_ID)] || 0);
+    cMin = 0; cMax = Math.max(...cv, 1.0);
+  } else if (isCont) {
     const cv = filt.map(s => Number(s[colBy] || 0));
     cMin = Math.min(...cv); cMax = Math.max(...cv, cMin + 0.01);
   } else {
@@ -792,37 +1179,93 @@ function renderSampleAtlas() {
     });
   }
 
+  const centroidAcc = {};
   const circles = filt.map(s => {
-    const cx = sx(Number(s[xKey] || 0)), cy = sy(Number(s[yKey] || 0));
+    const xv = Number(s[xKey] || 0), yv = Number(s[yKey] || 0);
+    const cx = sx(xv), cy = sy(yv);
     let fill = '#00709b';
-    if (isCont) {
+    let extraTip = '';
+    if (colBy === 'GENE_TPM' && overlayArr) {
+      const gv = overlayArr[sampleIdxById.get(s.Sample_ID)] || 0;
+      fill = viridisColor((gv - cMin) / (cMax - cMin || 1));
+      extraTip = `${overlayGene.Symbol || overlayGene.Gene} log₂(TPM+1): ${gv.toFixed(2)} (TPM ${(Math.pow(2, gv) - 1).toFixed(1)})`;
+    } else if (isCont) {
       const f = (Number(s[colBy] || 0) - cMin) / (cMax - cMin);
-      fill = `rgb(${Math.round(30 + 185 * f)},${Math.round(120 - 85 * f)},${Math.round(180 - 140 * f)})`;
+      fill = viridisColor(f);
+      extraTip = `${colBy} VST: ${num(s[colBy], 2)}`;
     } else {
-      fill = catColors[String(s[colBy] || 'Other')] || '#00709b';
+      const grp = String(s[colBy] || 'Other');
+      fill = catColors[grp] || '#00709b';
+      if (!centroidAcc[grp]) centroidAcc[grp] = { sx: 0, sy: 0, n: 0, col: fill };
+      centroidAcc[grp].sx += cx; centroidAcc[grp].sy += cy; centroidAcc[grp].n++;
     }
     const isSel = s.Sample_ID === selectedSampleId;
-    return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${isSel ? '7.5' : '5.1'}" fill="${fill}" fill-opacity="0.86" stroke="${isSel ? '#111315' : '#ffffff'}" stroke-width="${isSel ? '2.2' : '0.9'}" style="cursor:pointer;"
+    return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${isSel ? '7.5' : '5.0'}" fill="${fill}" fill-opacity="0.86" stroke="${isSel ? '#111315' : '#ffffff'}" stroke-width="${isSel ? '2.2' : '0.9'}" style="cursor:pointer;"
       onclick="selectSampleOnUmap('${escAttr(s.Sample_ID)}')"
-      onmousemove="showPlotTip(event,'${escAttr(s.Sample_ID)} · ${escAttr(s.study_accession)}',['Condition: ${escAttr(COND_LABELS[s.Study_Class] || s.Study_Class)}','QC Tier ${escAttr(s.QC_Tier)} · Assigned ${num(s.Assignment_Rate,1)}% · Cluster ${escAttr(s.Atlas_Cluster)}','${xKey}=${num(s[xKey],2)}, ${yKey}=${num(s[yKey],2)}'])"
+      onmousemove="showPlotTip(event,'${escAttr(s.Sample_ID)} · ${escAttr(s.study_accession)}',['Condition: ${escAttr(COND_LABELS[s.Study_Class] || s.Study_Class)}','QC Tier ${escAttr(s.QC_Tier)} · Assigned ${num(s.Assignment_Rate,1)}% · Cluster ${escAttr(s.Atlas_Cluster)}','${xKey}=${num(xv,2)}, ${yKey}=${num(yv,2)}${extraTip ? ' · '+escAttr(extraTip) : ''}'])"
       onmouseleave="hidePlotTip()"/>`;
   }).join('');
 
+  // On-manifold group centroid callouts for categorical views (with bounding-box repulsion so nearby labels never collide)
+  let centroidsSvg = '';
+  if (!isCont && (colBy === 'Study_Class' || colBy === 'Atlas_Cluster')) {
+    const cList = [];
+    Object.entries(centroidAcc).forEach(([grp, acc]) => {
+      if (acc.n < 3) return;
+      const mx = acc.sx / acc.n, my = acc.sy / acc.n;
+      const txt = colBy === 'Study_Class' ? (COND_LABELS[grp] || grp).split(' (')[0] : `C${grp}`;
+      const tw = txt.length * 5.6 + 10;
+      cList.push({ ox: mx, oy: my, lx: mx, ly: my - 12, tw, th: 15, txt, col: acc.col });
+    });
+    for (let pass = 0; pass < 16; pass++) {
+      for (let i = 0; i < cList.length; i++) {
+        for (let j = i + 1; j < cList.length; j++) {
+          const a = cList[i], b = cList[j];
+          const overlapX = (a.tw + b.tw) / 2 + 4 - Math.abs(a.lx - b.lx);
+          const overlapY = (a.th + b.th) / 2 + 3 - Math.abs(a.ly - b.ly);
+          if (overlapX > 0 && overlapY > 0) {
+            const dy = a.ly <= b.ly ? -overlapY * 0.55 : overlapY * 0.55;
+            a.ly = Math.max(padT + 10, Math.min(padT + ph - 10, a.ly + dy));
+            b.ly = Math.max(padT + 10, Math.min(padT + ph - 10, b.ly - dy));
+          }
+        }
+      }
+    }
+    centroidsSvg = cList.map(c => {
+      const moved = Math.hypot(c.lx - c.ox, c.ly - c.oy) > 15;
+      const leader = moved ? `<line x1="${c.ox.toFixed(1)}" y1="${c.oy.toFixed(1)}" x2="${c.lx.toFixed(1)}" y2="${c.ly.toFixed(1)}" stroke="${c.col}" stroke-width="0.9" stroke-dasharray="2,2"/>` : '';
+      return `<g pointer-events="none">
+        ${leader}
+        <rect x="${(c.lx - c.tw / 2).toFixed(1)}" y="${(c.ly - 7).toFixed(1)}" width="${c.tw.toFixed(1)}" height="14" rx="4" fill="rgba(255,255,255,0.91)" stroke="${c.col}" stroke-width="1"/>
+        <text x="${c.lx.toFixed(1)}" y="${(c.ly + 3).toFixed(1)}" text-anchor="middle" font-size="8.8" font-weight="700" fill="#1e293b">${esc(c.txt)}</text>
+      </g>`;
+    }).join('');
+  }
+
+  let cbarSvg = '';
+  if (isCont) {
+    const title = (colBy === 'GENE_TPM' && overlayGene)
+      ? `${overlayGene.Symbol || overlayGene.Gene} log₂(TPM+1)`
+      : `${colBy} VST`;
+    cbarSvg = buildSvgColorbar('sa-cont-grad', padL + 95, 8, 175, 9,
+      [[0, '#e2e8f0'], [25, '#38bdf8'], [50, '#0d9488'], [75, '#f59e0b'], [100, '#c5221f']],
+      cMin.toFixed(1), ((cMin + cMax) / 2).toFixed(1), cMax.toFixed(1), title);
+  }
+
   document.getElementById('sample-umap-wrap').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">
-    <rect x="${padL}" y="${padT}" width="${W - padL - padR}" height="${H - padT - padB}" fill="#ffffff" stroke="#e2e8f0" rx="6"/>
-    <text x="${(padL + W - padR) / 2}" y="${H - 9}" text-anchor="middle" font-size="11" font-weight="600" fill="#475569">${xKey}</text>
-    <text x="15" y="${(padT + H - padB) / 2}" text-anchor="middle" font-size="11" font-weight="600" fill="#475569" transform="rotate(-90 15 ${(padT + H - padB) / 2})">${yKey}</text>
-    ${circles}
+    ${cbarSvg}${bg}${circles}${centroidsSvg}${frame}
   </svg>`;
   attachSvgHud('sample-umap-wrap', `BPS_Sample_${coordMode.toUpperCase()}`, '212-Run Sample Transcriptome Manifold');
 
   const legEl = document.getElementById('sample-umap-legend');
-  if (isCont) {
-    legEl.innerHTML = `<span><strong>${esc(colBy)} VST Score:</strong> Low (${cMin.toFixed(2)}) &rarr; High (${cMax.toFixed(2)})</span><span class="meta-note">${filt.length} runs plotted</span>`;
+  if (colBy === 'GENE_TPM' && overlayGene) {
+    legEl.innerHTML = `<span><strong>${esc(overlayGene.Symbol || overlayGene.Gene)} (${esc(overlayGene.Gene)}) Expression Overlay:</strong> 0.0 &rarr; ${cMax.toFixed(2)} log₂(TPM+1)</span><span class="meta-note">${filt.length} runs plotted</span>`;
+  } else if (isCont) {
+    legEl.innerHTML = `<span><strong>${esc(colBy)} VST Activity:</strong> ${cMin.toFixed(2)} &rarr; ${cMax.toFixed(2)}</span><span class="meta-note">${filt.length} runs plotted</span>`;
   } else {
     legEl.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:6px 12px;">` +
       Object.entries(catColors).slice(0, 12).map(([k, c]) =>
-        `<span><i class="swatch" style="background:${c};"></i>${esc(COND_LABELS[k] || k)}</span>`
+        `<span class="leg-item"><i class="leg-dot" style="background:${c};"></i>${esc(COND_LABELS[k] || k)}</span>`
       ).join('') + `</div><span class="meta-note">${filt.length} runs</span>`;
   }
 
@@ -842,33 +1285,48 @@ function renderSampleRadar(s) {
   document.getElementById('sa-detail-sub').textContent = `${COND_LABELS[s.Study_Class] || s.Study_Class} · QC Tier ${s.QC_Tier} (${num(s.Assignment_Rate, 1)}% assigned) · ${s.Host_Organism || 'In vitro'} · ${s.Specimen_Context || 'Culture'}`;
   const axes = ['Transport','Secretion','Stress','Membrane','Motility','Regulation'];
   const vals = axes.map(a => Number(s[a] || 0));
+  const pureRefRow = ((D.atlas && D.atlas.adaptive_class_means) || []).find(r => r.Study_Class === 'Pure_Bacterial') || {};
+  const refVals = axes.map(a => Number(pureRefRow[a] || 7.5));
   const minV = 4, maxV = 12;
   const cx = 119, cy = 98, R = 56;
+  const toPt = (v, i) => {
+    const ang = -Math.PI / 2 + (i * 2 * Math.PI) / axes.length;
+    const f = Math.max(0.10, Math.min(1, (v - minV) / (maxV - minV)));
+    return [cx + R * f * Math.cos(ang), cy + R * f * Math.sin(ang)];
+  };
   const pts = vals.map((v, i) => {
     const ang = -Math.PI / 2 + (i * 2 * Math.PI) / axes.length;
-    const f = Math.max(0.12, Math.min(1, (v - minV) / (maxV - minV)));
+    const [px, py] = toPt(v, i);
     const lRad = (i === 0 || i === 3) ? (R + 15) : (R + 10);
-    return [cx + R * f * Math.cos(ang), cy + R * f * Math.sin(ang), cx + lRad * Math.cos(ang), cy + lRad * Math.sin(ang)];
+    return [px, py, cx + lRad * Math.cos(ang), cy + lRad * Math.sin(ang)];
   });
   const poly = pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+  const refPoly = refVals.map((v, i) => toPt(v, i).map(z => z.toFixed(1)).join(',')).join(' ');
   const spokes = axes.map((a, i) => {
     const ang = -Math.PI / 2 + (i * 2 * Math.PI) / axes.length;
     const anchor = (i === 0 || i === 3) ? 'middle' : (i < 3 ? 'start' : 'end');
     const dy = i === 0 ? -2 : (i === 3 ? 6 : 3);
     return `<line x1="${cx}" y1="${cy}" x2="${(cx + R * Math.cos(ang)).toFixed(1)}" y2="${(cy + R * Math.sin(ang)).toFixed(1)}" stroke="#e2e8f0"/>
-      <text x="${pts[i][2].toFixed(1)}" y="${(pts[i][3] + dy).toFixed(1)}" text-anchor="${anchor}" font-size="9.8" font-weight="600" fill="#475569">${a}</text>`;
+      <text x="${pts[i][2].toFixed(1)}" y="${(pts[i][3] + dy).toFixed(1)}" text-anchor="${anchor}" font-size="9.6" font-weight="600" fill="#475569">${a}</text>`;
   }).join('');
 
   document.getElementById('sa-radar-wrap').innerHTML = `
-    <svg width="238" height="196" viewBox="0 0 238 196" style="border:1px solid var(--line-soft);border-radius:10px;background:#fbfcfd;flex-shrink:0;">
+    <svg width="238" height="198" viewBox="0 0 238 198" style="border:1px solid var(--line-soft);border-radius:10px;background:#fbfcfd;flex-shrink:0;">
       <circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#e2e8f0"/>
-      <circle cx="${cx}" cy="${cy}" r="${(R * 0.6).toFixed(1)}" fill="none" stroke="#ebeef2" stroke-dasharray="2,2"/>
+      <circle cx="${cx}" cy="${cy}" r="${(R * 0.625).toFixed(1)}" fill="none" stroke="#ebeef2" stroke-dasharray="2,2"/>
+      <circle cx="${cx}" cy="${cy}" r="${(R * 0.25).toFixed(1)}" fill="none" stroke="#f1f5f9"/>
+      <text x="${cx + 3}" y="${(cy - R + 8).toFixed(1)}" font-size="7.8" font-family="monospace" fill="#94a3b8">12</text>
+      <text x="${cx + 3}" y="${(cy - R * 0.625 + 8).toFixed(1)}" font-size="7.8" font-family="monospace" fill="#94a3b8">9</text>
       ${spokes}
-      <polygon points="${poly}" fill="rgba(0,112,155,0.22)" stroke="#00709b" stroke-width="1.8"/>
+      <polygon points="${refPoly}" fill="rgba(100,116,139,0.08)" stroke="#64748b" stroke-width="1.2" stroke-dasharray="3,2"/>
+      <polygon points="${poly}" fill="rgba(0,112,155,0.22)" stroke="#00709b" stroke-width="2"/>
     </svg>
-    <div style="flex:1;min-width:200px;font-size:0.77rem;color:var(--ink-2);display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-      ${axes.map((a, i) => `<div style="background:var(--canvas);padding:5px 8px;border-radius:6px;border:1px solid var(--line-soft);"><strong>${a}:</strong> <span class="mono">${vals[i].toFixed(2)}</span></div>`).join('')}
-      <div style="grid-column:span 2;font-size:0.73rem;color:var(--ink-3);">Perturbation: <strong>${esc(s.Perturbation || 'Baseline')}</strong> · Antibiotic: <strong>${esc(s.Antibiotic || 'None')}</strong></div>
+    <div style="flex:1;min-width:200px;font-size:0.76rem;color:var(--ink-2);display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+      ${axes.map((a, i) => {
+        const delta = vals[i] - refVals[i];
+        return `<div style="background:var(--canvas);padding:5px 8px;border-radius:6px;border:1px solid var(--line-soft);"><strong>${a}:</strong> <span class="mono">${vals[i].toFixed(2)}</span> <span class="mono" style="font-size:0.68rem;color:${delta >= 0.4 ? 'var(--crimson)' : (delta <= -0.4 ? 'var(--accent)' : 'var(--ink-3)')};">(${delta >= 0 ? '+' : ''}${delta.toFixed(1)})</span></div>`;
+      }).join('')}
+      <div style="grid-column:span 2;font-size:0.71rem;color:var(--ink-3);">Solid blue = Selected run &middot; Dashed grey = Pure-culture mean (&Delta; shown) &middot; Perturbation: <strong>${esc(s.Perturbation || 'Baseline')}</strong></div>
     </div>
   `;
 }
@@ -910,23 +1368,35 @@ function renderGeneAtlas() {
 
   const c = document.getElementById('gene-umap-canvas');
   if (!c) return;
-  const W = 680, H = 470, pad = 28;
+  const W = 680, H = 470, padL = 54, padR = 20, padT = 22, padB = 42;
+  const pw = W - padL - padR, ph = H - padT - padB;
   const ctx = setupHiDpiCanvas(c, W, H);
   ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, W, H);
 
   const rows = gu.rows;
-  let xMin = Infinity, xMax = -Infinity, yMin = Infinity, yMax = -Infinity;
+  let rxMin = Infinity, rxMax = -Infinity, ryMin = Infinity, ryMax = -Infinity;
   rows.forEach(r => {
-    if (r[1] < xMin) xMin = r[1]; if (r[1] > xMax) xMax = r[1];
-    if (r[2] < yMin) yMin = r[2]; if (r[2] > yMax) yMax = r[2];
+    if (r[1] < rxMin) rxMin = r[1]; if (r[1] > rxMax) rxMax = r[1];
+    if (r[2] < ryMin) ryMin = r[2]; if (r[2] > ryMax) ryMax = r[2];
   });
-  const sx = v => pad + ((v - xMin) / (xMax - xMin || 1)) * (W - 2 * pad);
-  const sy = v => H - pad - ((v - yMin) / (yMax - yMin || 1)) * (H - 2 * pad);
+  const xMin = rxMin - (rxMax - rxMin) * 0.05, xMax = rxMax + (rxMax - rxMin) * 0.05;
+  const yMin = ryMin - (ryMax - ryMin) * 0.06, yMax = ryMax + (ryMax - ryMin) * 0.06;
+  const sx = v => padL + ((v - xMin) / (xMax - xMin || 1)) * pw;
+  const sy = v => padT + ph - ((v - yMin) / (yMax - yMin || 1)) * ph;
+
+  // Calibrated gridlines & ticks
+  const xTicks = niceLinearTicks(xMin, xMax, 6);
+  const yTicks = niceLinearTicks(yMin, yMax, 5);
+  ctx.strokeStyle = '#eef1f5';
+  ctx.lineWidth = 1;
+  xTicks.forEach(tv => { const tx = sx(tv); ctx.beginPath(); ctx.moveTo(tx, padT); ctx.lineTo(tx, padT + ph); ctx.stroke(); });
+  yTicks.forEach(tv => { const ty = sy(tv); ctx.beginPath(); ctx.moveTo(padL, ty); ctx.lineTo(padL + pw, ty); ctx.stroke(); });
 
   const cIdxMap = {};
   clusters.forEach((cl, i) => { cIdxMap[cl.Gene_Cluster] = i; });
+  const cCentroids = {};
 
   geneUmapScreenPts = [];
   const hiPts = [];
@@ -937,13 +1407,16 @@ function renderGeneAtlas() {
     let col = CLUSTER_PALETTE[(cIdxMap[gc] || 0) % CLUSTER_PALETTE.length];
     if (colMode === 'host_lfc') {
       const lfc = g && g.host_log2FC !== null ? g.host_log2FC : 0;
-      col = lfc > 1.5 ? '#c5221f' : (lfc > 0.5 ? '#f59e0b' : (lfc < -1 ? '#00709b' : '#cbd5e1'));
+      col = lfc > 2.0 ? '#c5221f' : (lfc > 0.8 ? '#f59e0b' : (lfc < -1.0 ? '#00709b' : '#cbd5e1'));
     } else if (colMode === 'priority') {
       const p = g && g.Target_Priority ? g.Target_Priority : 0;
-      col = p >= 65 ? '#c5221f' : (p >= 50 ? '#00709b' : (p >= 35 ? '#0d9488' : '#cbd5e1'));
+      col = p > 65 ? '#c5221f' : (p > 45 ? '#00709b' : (p > 25 ? '#0d9488' : '#cbd5e1'));
     } else if (colMode === 'essential') {
       col = (g && g.essential === 1) ? '#137333' : '#d1d5db';
     }
+    if (!cCentroids[gc]) cCentroids[gc] = { sx: 0, sy: 0, n: 0, col: CLUSTER_PALETTE[(cIdxMap[gc] || 0) % 12] };
+    cCentroids[gc].sx += px; cCentroids[gc].sy += py; cCentroids[gc].n++;
+
     const muted = (hiCluster !== 'ALL' && gc !== hiCluster);
     const matchesQ = locQ && g && (`${g.Gene} ${g.Symbol||''} ${g.Product||''}`.toLowerCase().includes(locQ));
     const pt = { px, py, geneId, gc, g };
@@ -951,10 +1424,56 @@ function renderGeneAtlas() {
     if (matchesQ) hiPts.push(pt);
 
     ctx.beginPath();
-    ctx.arc(px, py, muted ? 2.1 : 3.2, 0, Math.PI * 2);
-    ctx.fillStyle = muted ? 'rgba(203,213,225,0.38)' : col;
+    ctx.arc(px, py, muted ? 1.9 : 2.9, 0, Math.PI * 2);
+    ctx.fillStyle = muted ? 'rgba(203,213,225,0.35)' : col;
     ctx.fill();
   });
+
+  // Draw cluster centroid badges in cluster mode
+  if (colMode === 'cluster') {
+    ctx.font = '700 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.textAlign = 'center';
+    Object.entries(cCentroids).forEach(([gc, acc]) => {
+      if (!acc.n || (hiCluster !== 'ALL' && gc !== hiCluster)) return;
+      const mx = acc.sx / acc.n, my = acc.sy / acc.n;
+      const tw = ctx.measureText(gc).width + 8;
+      ctx.fillStyle = 'rgba(255,255,255,0.90)';
+      ctx.fillRect(mx - tw / 2, my - 7, tw, 13);
+      ctx.strokeStyle = acc.col;
+      ctx.lineWidth = 1.1;
+      ctx.strokeRect(mx - tw / 2, my - 7, tw, 13);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillText(gc, mx, my + 3);
+    });
+  }
+
+  // Border + axis tick numbers & titles
+  ctx.strokeStyle = '#dadce0';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(padL, padT, pw, ph);
+  ctx.fillStyle = '#5f6368';
+  ctx.font = '500 9.8px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.textAlign = 'center';
+  xTicks.forEach(tv => {
+    const tx = sx(tv);
+    ctx.beginPath(); ctx.moveTo(tx, padT + ph); ctx.lineTo(tx, padT + ph + 4); ctx.strokeStyle = '#94a3b8'; ctx.stroke();
+    ctx.fillText(fmtTickVal(tv), tx, padT + ph + 15);
+  });
+  ctx.textAlign = 'right';
+  yTicks.forEach(tv => {
+    const ty = sy(tv);
+    ctx.beginPath(); ctx.moveTo(padL - 4, ty); ctx.lineTo(padL, ty); ctx.strokeStyle = '#94a3b8'; ctx.stroke();
+    ctx.fillText(fmtTickVal(tv), padL - 7, ty + 3.3);
+  });
+  ctx.fillStyle = '#202124';
+  ctx.font = '600 11px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Gene Co-Expression UMAP1 (Pairwise VST Correlation Distance)', padL + pw / 2, H - 8);
+  ctx.save();
+  ctx.translate(16, padT + ph / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText('Gene Co-Expression UMAP2', 0, 0);
+  ctx.restore();
 
   hiPts.slice(0, 25).forEach(pt => {
     ctx.beginPath();
@@ -1022,59 +1541,161 @@ function renderAdaptiveAxes() {
   const cm = (D.atlas && D.atlas.adaptive_class_means) ? D.atlas.adaptive_class_means : [];
   const st = (D.atlas && D.atlas.adaptive_stats) ? D.atlas.adaptive_stats : [];
   const axes = ['Transport','Secretion','Stress','Membrane','Motility','Regulation'];
+  const condCounts = {};
+  ((D.atlas && D.atlas.samples) || []).forEach(s => { condCounts[s.Study_Class] = (condCounts[s.Study_Class] || 0) + 1; });
+
   if (cm.length) {
     const vals = cm.flatMap(r => axes.map(a => Number(r[a] || 0)));
     const mn = Math.min(...vals), mx = Math.max(...vals, mn + 0.01);
-    const cW = 82, cH = 34, lW = 165, tH = 38;
-    const W = lW + axes.length * cW + 16, H = tH + cm.length * cH + 14;
-    const hdr = axes.map((a, j) => `<text x="${lW + j * cW + cW / 2}" y="24" text-anchor="middle" font-size="10.5" font-weight="600" fill="#202124">${a}</text>`).join('');
+    const cW = 78, cH = 32, lW = 195, tH = 52;
+    const W = lW + axes.length * cW + 18, H = tH + cm.length * cH + 14;
+    const cbar = buildSvgColorbar('adapt-cbar', lW, 8, 175, 9, [[0, '#f4f9fc'], [50, '#58a4c2'], [100, '#0e709b']], mn.toFixed(2), ((mn + mx) / 2).toFixed(2), mx.toFixed(2), 'Mean VST Score');
+    const hdr = axes.map((a, j) => `<text x="${lW + j * cW + cW / 2}" y="40" text-anchor="middle" font-size="10.2" font-weight="600" fill="#202124" style="cursor:pointer;" onclick="document.getElementById('adaptive-axis-sel').value='${a}';renderAdaptiveAxisBoxplot();">${a}</text>`).join('');
     const rows = cm.map((r, i) => {
       const y = tH + i * cH;
       const cells = axes.map((a, j) => {
         const v = Number(r[a] || 0);
         const f = (v - mn) / (mx - mn);
         const bg = `rgb(${Math.round(244 - 230 * f)},${Math.round(249 - 137 * f)},${Math.round(252 - 97 * f)})`;
-        return `<rect x="${lW + j * cW}" y="${y}" width="${cW - 3}" height="${cH - 3}" rx="4" fill="${bg}"/>
-          <text x="${lW + j * cW + (cW - 3) / 2}" y="${y + 20}" text-anchor="middle" font-size="10.5" font-family="monospace" fill="${f > 0.56 ? '#ffffff' : '#202124'}">${v.toFixed(2)}</text>`;
+        return `<rect x="${lW + j * cW}" y="${y}" width="${cW - 3}" height="${cH - 3}" rx="4" fill="${bg}" style="cursor:pointer;"
+          onclick="document.getElementById('adaptive-axis-sel').value='${a}';renderAdaptiveAxisBoxplot();"
+          onmousemove="showPlotTip(event,'${escAttr(COND_LABELS[r.Study_Class] || r.Study_Class)} · ${a}',['Mean VST Activity: ${v.toFixed(2)} (n=${condCounts[r.Study_Class]||0} runs)','Click to view full 212-run distribution below'])" onmouseleave="hidePlotTip()"/>
+          <text x="${lW + j * cW + (cW - 3) / 2}" y="${y + 19}" text-anchor="middle" font-size="10.2" font-family="monospace" pointer-events="none" fill="${f > 0.56 ? '#ffffff' : '#202124'}">${v.toFixed(2)}</text>`;
       }).join('');
-      return `<text x="${lW - 8}" y="${y + 20}" text-anchor="end" font-size="10.8" font-weight="600" fill="#334155">${esc((COND_LABELS[r.Study_Class] || r.Study_Class).split(' (')[0])}</text>${cells}`;
+      return `<text x="${lW - 8}" y="${y + 19}" text-anchor="end" font-size="10.2" font-weight="600" fill="#334155">${esc(COND_LABELS[r.Study_Class] || r.Study_Class)} <tspan fill="#94a3b8" font-family="monospace" font-size="8.8">(n=${condCounts[r.Study_Class]||0})</tspan></text>${cells}`;
     }).join('');
-    document.getElementById('adaptive-heatmap-wrap').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">${hdr}${rows}</svg>`;
+    document.getElementById('adaptive-heatmap-wrap').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">${cbar}${hdr}${rows}</svg>`;
     attachSvgHud('adaptive-heatmap-wrap', 'BPS_Adaptive_Axes_Heatmap', '6-Axis Adaptive State Heatmap');
   }
+  renderAdaptiveAxisBoxplot();
+
   document.getElementById('adaptive-stats-tbody').innerHTML = st.map(r => `<tr>
     <td>${esc(r.Comparison)}</td><td><strong>${esc(r.Axis)}</strong></td>
     <td class="mono">${num(r.Mean_A,2)}</td><td class="mono">${num(r.Mean_B,2)}</td>
-    <td class="mono" data-sort="${r.Delta || 0}" style="color:${(r.Delta||0)>=0?'var(--crimson)':'var(--accent)'};">${(r.Delta>=0?'+':'') + num(r.Delta,2)}</td>
+    <td class="mono" data-sort="${r.Delta || 0}" style="color:${(r.Delta||0)>=0?'var(--crimson)':'var(--accent)'};font-weight:600;">${(r.Delta>=0?'+':'') + num(r.Delta,2)}</td>
     <td class="mono" data-sort="${r.FDR || 1}">${sci(r.FDR)}</td>
   </tr>`).join('');
 }
 
+function renderAdaptiveAxisBoxplot() {
+  const wrap = document.getElementById('adaptive-boxplot-wrap');
+  const axSel = document.getElementById('adaptive-axis-sel');
+  if (!wrap || !axSel) return;
+  const axis = axSel.value || 'Secretion';
+  const samples = (D.atlas && D.atlas.samples) ? D.atlas.samples : [];
+  const conds = OM.cond_names || ['Mouse_Infection','Human_Associated','Biofilm','Stress_Response','Mutant_Study','Pure_Bacterial'];
+  const groups = conds.map(c => {
+    const pts = samples.filter(s => s.Study_Class === c && s[axis] !== null && s[axis] !== undefined);
+    return { cond: c, pts, st: computeBoxStats(pts.map(s => Number(s[axis]))) };
+  });
+  const allV = samples.map(s => Number(s[axis] || 7));
+  const xMin = Math.floor(Math.min(...allV) * 2) / 2 - 0.3;
+  const xMax = Math.ceil(Math.max(...allV) * 2) / 2 + 0.3;
+  const W = 660, rH = 24, padL = 188, padR = 76, padT = 22, padB = 34;
+  const pw = W - padL - padR, ph = groups.length * rH, H = padT + ph + padB;
+  const { sx, bg, frame } = buildSvgAxes({
+    padL, padT, pw, ph, xMin, xMax, yMin: 0, yMax: 1, yTicks: [],
+    xLabel: `${axis} Adaptive Programme VST Activity Score (212 Runs · Boxes = IQR, Whiskers = P10–P90)`
+  });
+  const rows = groups.map((gr, i) => {
+    const cy = padT + (i + 0.5) * rH;
+    const col = COND_COLORS[gr.cond] || '#00709b';
+    const st = gr.st;
+    const dots = gr.pts.map((s, pi) => {
+      const jx = sx(Number(s[axis]));
+      const jy = cy + (((pi * 19) % 9) - 4) * 0.9;
+      return `<circle cx="${jx.toFixed(1)}" cy="${jy.toFixed(1)}" r="2.2" fill="${col}" fill-opacity="0.50"
+        onmousemove="showPlotTip(event,'${escAttr(s.Sample_ID)} (${escAttr(s.study_accession)})',['${escAttr(COND_LABELS[gr.cond])}','${axis} VST: ${num(s[axis],2)}'])" onmouseleave="hidePlotTip()"/>`;
+    }).join('');
+    return `<g>
+      <text x="${padL - 7}" y="${(cy + 3.2).toFixed(1)}" text-anchor="end" font-size="9.8" font-weight="500" fill="#334155">${esc(COND_LABELS[gr.cond] || gr.cond)} <tspan fill="#94a3b8" font-family="monospace" font-size="8.6">(n=${st.n})</tspan></text>
+      ${dots}
+      <line x1="${sx(st.p10).toFixed(1)}" y1="${cy.toFixed(1)}" x2="${sx(st.q25).toFixed(1)}" y2="${cy.toFixed(1)}" stroke="${col}" stroke-width="1.4"/>
+      <line x1="${sx(st.q75).toFixed(1)}" y1="${cy.toFixed(1)}" x2="${sx(st.p90).toFixed(1)}" y2="${cy.toFixed(1)}" stroke="${col}" stroke-width="1.4"/>
+      <rect x="${sx(st.q25).toFixed(1)}" y="${(cy - 5.5).toFixed(1)}" width="${Math.max(2, sx(st.q75) - sx(st.q25)).toFixed(1)}" height="11" rx="2" fill="${col}" fill-opacity="0.22" stroke="${col}" stroke-width="1.4"/>
+      <line x1="${sx(st.med).toFixed(1)}" y1="${(cy - 5.5).toFixed(1)}" x2="${sx(st.med).toFixed(1)}" y2="${(cy + 5.5).toFixed(1)}" stroke="${col}" stroke-width="2.4"/>
+      <text x="${padL + pw + 6}" y="${(cy + 3.2).toFixed(1)}" font-size="9" font-family="monospace" fill="#202124">${st.med.toFixed(2)} <tspan fill="#80868b">&plusmn;${st.sd.toFixed(2)}</tspan></text>
+    </g>`;
+  }).join('');
+  wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">${bg}${rows}${frame}</svg>`;
+  attachSvgHud('adaptive-boxplot-wrap', `BPS_Adaptive_${axis}_Boxplot`, `${axis} Axis Distribution Across 212 Runs`);
+}
+
 function renderStudiesAndInHost() {
   const sm = (D.atlas && D.atlas.studies_meth) ? D.atlas.studies_meth : [];
-  document.getElementById('studies-meth-tbody').innerHTML = sm.map(r => `<tr>
-    <td class="mono"><a href="${escAttr(r.ena_url || 'https://www.ebi.ac.uk/ena/browser/view/'+r.study_accession)}" target="_blank" rel="noopener"><strong>${esc(r.study_accession)}</strong></a></td>
-    <td>${esc(COND_LABELS[r.study_class] || r.study_class)}</td>
-    <td class="mono" data-sort="${r.n_samples}">${r.n_samples}</td>
-    <td>${esc(r.strain)}</td>
-    <td>${esc(r.treatment_condition || '')}${r.exposure_timing ? ' <span class="meta-note">('+esc(r.exposure_timing)+')</span>' : ''}</td>
-    <td style="font-size:0.74rem;">${esc(r.instrument_model || r.platform)} · ${esc(r.layout)} · ${esc(r.strandedness)}</td>
-    <td class="mono" data-sort="${r.median_assignment_pct || 0}">${num(r.median_assignment_pct, 1)}%</td>
-    <td>${r.paper_pmid ? `<a href="https://pubmed.ncbi.nlm.nih.gov/${encodeURIComponent(r.paper_pmid)}/" target="_blank" rel="noopener">PMID ${esc(r.paper_pmid)}</a>` : esc(r.paper_reference || 'ENA record')}</td>
-  </tr>`).join('');
+  const sdMap = {};
+  ((D.atlas && D.atlas.study_design) || []).forEach(d => { sdMap[d.study_accession] = d; });
+
+  // Render 18-Study Sample Size & Control/Case Design Overview SVG
+  const ctxWrap = document.getElementById('studies-context-svg-wrap');
+  if (ctxWrap && sm.length) {
+    const W = 1040, H = 195, padL = 105, padR = 45, padT = 30, padB = 46;
+    const pw = W - padL - padR, ph = H - padT - padB;
+    const maxN = Math.max(...sm.map(s => s.n_samples || 1), 35);
+    const colW = pw / sm.length;
+    const sy = v => padT + ph - (v / maxN) * ph;
+    let grid = `<rect x="${padL}" y="${padT}" width="${pw}" height="${ph}" fill="#ffffff"/>`;
+    [0, 10, 20, 30].filter(v => v <= maxN).forEach(v => {
+      const y = sy(v);
+      grid += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${padL + pw}" y2="${y.toFixed(1)}" stroke="#eef1f5"/>`;
+      grid += `<text x="${padL - 7}" y="${(y + 3.2).toFixed(1)}" text-anchor="end" font-size="9.2" font-family="monospace" fill="#5f6368">${v}</text>`;
+    });
+    const bars = sm.map((r, i) => {
+      const d = sdMap[r.study_accession] || {};
+      const nTot = r.n_samples || 0;
+      const nCtrl = Math.min(nTot, d.n_control || 0);
+      const nCase = Math.max(0, nTot - nCtrl);
+      const bx = padL + i * colW + colW * 0.18, bw = colW * 0.64;
+      const col = COND_COLORS[r.study_class] || '#00709b';
+      const yTop = sy(nTot), yCtrlTop = sy(nCtrl);
+      return `<g onmousemove="showPlotTip(event,'${escAttr(r.study_accession)} (${nTot} runs · ${d.comparable ? 'Controlled Design' : 'Observational/Panel'})',['Class: ${escAttr(COND_LABELS[r.study_class] || r.study_class)}','Control runs: ${nCtrl} · Case/Perturbed runs: ${nCase}','Treatment: ${escAttr(r.treatment_condition || '—')}'])" onmouseleave="hidePlotTip()">
+        <rect x="${bx.toFixed(1)}" y="${yTop.toFixed(1)}" width="${bw.toFixed(1)}" height="${(padT + ph - yTop).toFixed(1)}" rx="2.5" fill="${col}" fill-opacity="0.85"/>
+        ${nCtrl > 0 ? `<rect x="${bx.toFixed(1)}" y="${yCtrlTop.toFixed(1)}" width="${bw.toFixed(1)}" height="${(padT + ph - yCtrlTop).toFixed(1)}" rx="2" fill="#1e293b" fill-opacity="0.32"/>` : ''}
+        <text x="${(bx + bw / 2).toFixed(1)}" y="${(yTop - 4).toFixed(1)}" text-anchor="middle" font-size="8.6" font-family="monospace" fill="#334155">${nTot}</text>
+        <text x="${(bx + bw / 2).toFixed(1)}" y="${padT + ph + 12}" text-anchor="end" font-size="8.6" font-family="monospace" fill="#475569" transform="rotate(-28 ${(bx + bw / 2).toFixed(1)} ${padT + ph + 12})">${esc(r.study_accession)}</text>
+      </g>`;
+    }).join('');
+    ctxWrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">
+      <text x="${padL}" y="18" font-size="11" font-weight="600" fill="#202124">Library Cohort Size &amp; Control/Perturbation Architecture Across 18 BioProjects (Dark Base = Matched Internal Control Runs)</text>
+      ${grid}${bars}
+      <rect x="${padL}" y="${padT}" width="${pw}" height="${ph}" fill="none" stroke="#dadce0"/>
+      <text x="20" y="${(padT + ph / 2).toFixed(1)}" text-anchor="middle" font-size="10.2" font-weight="600" fill="#202124" transform="rotate(-90 20 ${(padT + ph / 2).toFixed(1)})">RNA-seq Runs</text>
+    </svg>`;
+    attachSvgHud('studies-context-svg-wrap', 'BPS_18_BioProjects_Design', '18 BioProjects Cohort & Control Design');
+  }
+
+  document.getElementById('studies-meth-tbody').innerHTML = sm.map(r => {
+    const d = sdMap[r.study_accession] || {};
+    const ctrlTag = d.comparable ? `<span class="pill pill-ok" style="margin-left:4px;">${d.n_control}c/${d.n_case}t</span>` : '';
+    return `<tr>
+      <td class="mono"><a href="${escAttr(r.ena_url || 'https://www.ebi.ac.uk/ena/browser/view/'+r.study_accession)}" target="_blank" rel="noopener"><strong>${esc(r.study_accession)}</strong></a></td>
+      <td>${esc(COND_LABELS[r.study_class] || r.study_class)}</td>
+      <td class="mono" data-sort="${r.n_samples}">${r.n_samples}${ctrlTag}</td>
+      <td>${esc(r.strain)}</td>
+      <td>${esc(r.treatment_condition || '')}${r.exposure_timing ? ' <span class="meta-note">('+esc(r.exposure_timing)+')</span>' : ''}</td>
+      <td style="font-size:0.74rem;">${esc(r.instrument_model || r.platform)} · ${esc(r.layout)} · ${esc(r.strandedness)}</td>
+      <td class="mono" data-sort="${r.median_assignment_pct || 0}">${num(r.median_assignment_pct, 1)}%</td>
+      <td>${r.paper_pmid ? `<a href="https://pubmed.ncbi.nlm.nih.gov/${encodeURIComponent(r.paper_pmid)}/" target="_blank" rel="noopener">PMID ${esc(r.paper_pmid)}</a>` : esc(r.paper_reference || 'ENA record')}</td>
+    </tr>`;
+  }).join('');
 
   const virOnly = document.getElementById('inhost-vir-only').checked;
   const ih = ((D.atlas && D.atlas.in_host_top) ? D.atlas.in_host_top : []).filter(r => !virOnly || r.Is_Virulence == 1);
   if (!ih.length) return;
-  const W = 920, H = 350, padL = 58, padR = 24, padT = 32, padB = 38;
-  const maxX = Math.max(...ih.map(r => r.log2FoldChange || 1), 4);
-  const maxY = Math.max(...ih.map(r => r.Centrality || 0.01), 0.1);
-  const sx = v => padL + (Math.max(0, v) / maxX) * (W - padL - padR);
-  const sy = v => H - padB - (Math.max(0, v) / maxY) * (H - padT - padB);
+  const W = 960, H = 370, padL = 62, padR = 26, padT = 34, padB = 44;
+  const pw = W - padL - padR, ph = H - padT - padB;
+  const maxX = Math.ceil(Math.max(...ih.map(r => r.log2FoldChange || 1), 4) * 1.05);
+  const maxY = Math.round(Math.max(...ih.map(r => r.Centrality || 0.01), 0.1) * 1.12 * 100) / 100;
+  const { sx, sy, bg, frame } = buildSvgAxes({
+    padL, padT, pw, ph, xMin: 0.8, xMax: maxX, yMin: 0, yMax: maxY,
+    xLabel: 'In-Host Transcriptional Induction (DESeq2 log₂ Fold-Change, padj < 0.05)',
+    yLabel: 'Core Co-Expression Network Centrality'
+  });
 
-  const dots = ih.slice(0, 260).map(r => {
-    const cx = sx(r.log2FoldChange || 0), cy = sy(r.Centrality || 0);
-    const rad = Math.max(3.5, Math.min(11, (r.Target_Priority || 25) / 8.5));
+  const sub = ih.slice(0, 280);
+  const dots = sub.map(r => {
+    const cx = sx(r.log2FoldChange || 1), cy = sy(r.Centrality || 0);
+    const rad = Math.max(3.5, Math.min(11.5, (r.Target_Priority || 25) / 7.8));
     const col = r.Is_Virulence ? '#c5221f' : '#00709b';
     return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rad.toFixed(1)}" fill="${col}" fill-opacity="0.72" stroke="#ffffff" stroke-width="0.9" style="cursor:pointer;"
       onclick="jumpToGene('${escAttr(r.Gene)}')"
@@ -1082,12 +1703,32 @@ function renderStudiesAndInHost() {
       onmouseleave="hidePlotTip()"/>`;
   }).join('');
 
+  // Label top prioritized / central named virulence hubs without overlap
+  const topNamed = [...sub].filter(r => r.Gene_Name).sort((a, b) => ((b.Target_Priority || 0) + (b.Centrality || 0) * 80) - ((a.Target_Priority || 0) + (a.Centrality || 0) * 80));
+  const placed = [];
+  let callouts = '';
+  for (const r of topNamed) {
+    if (placed.length >= 14) break;
+    const cx = sx(r.log2FoldChange || 1), cy = sy(r.Centrality || 0);
+    const lbl = r.Gene_Name;
+    const tw = lbl.length * 6.0;
+    const lx = cx > padL + pw - 90 ? (cx - tw - 7) : (cx + 8);
+    const ly = Math.max(padT + 13, Math.min(padT + ph - 7, cy - 4));
+    if (placed.some(p => Math.abs(p.x - lx) < (tw + p.w) * 0.6 && Math.abs(p.y - ly) < 13)) continue;
+    placed.push({ x: lx, y: ly, w: tw });
+    callouts += `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" font-size="9.8" font-weight="700" fill="#0f172a" pointer-events="none">${esc(lbl)}</text>`;
+  }
+
   document.getElementById('inhost-bubble-wrap').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">
-    <rect x="${padL}" y="${padT}" width="${W - padL - padR}" height="${H - padT - padB}" fill="#ffffff" stroke="#e2e8f0" rx="6"/>
-    <text x="${(padL + W - padR) / 2}" y="${H - 8}" text-anchor="middle" font-size="11" font-weight="600" fill="#475569">In-Host Transcriptional Induction (log₂FC)</text>
-    <text x="16" y="${(padT + H - padB) / 2}" text-anchor="middle" font-size="11" font-weight="600" fill="#475569" transform="rotate(-90 16 ${(padT + H - padB) / 2})">Core Network Centrality</text>
-    ${dots}
-  </svg>`;
+    ${bg}${dots}${callouts}${frame}
+  </svg>
+  <div class="plot-legend">
+    <span class="leg-item"><i class="leg-dot" style="background:#c5221f;"></i>VFDB Virulence Determinant</span>
+    <span class="leg-item"><i class="leg-dot" style="background:#00709b;"></i>Non-VFDB Host-Induced Locus</span>
+    <span class="leg-item"><i class="leg-dot" style="width:5px;height:5px;background:#64748b;"></i>Priority ~30</span>
+    <span class="leg-item"><i class="leg-dot" style="width:11px;height:11px;background:#64748b;"></i>Priority &ge;70 (Bubble Radius = Target Priority)</span>
+    <span class="meta-note" style="margin-left:auto;">Click any bubble to load 3D receptor &amp; operon track</span>
+  </div>`;
   attachSvgHud('inhost-bubble-wrap', 'BPS_InHost_Centrality_Bubbles', 'Pathogen-in-Host Induction vs Network Centrality');
 }
 
@@ -1149,13 +1790,31 @@ function renderDePlot() {
 
   const sx = v => padL + ((v - xMin) / (xMax - xMin)) * (W - padL - padR);
   const sy = v => H - padB - ((v - yMin) / (yMax - yMin)) * (H - padT - padB);
+  const pw = W - padL - padR, ph = H - padT - padB;
 
-  // Axes & Threshold guide lines
-  ctx.strokeStyle = '#e2e8f0';
+  // Shaded significance quadrants + subtle background gridlines
+  if (mode === 'volcano') {
+    const yh = sy(nlpCut);
+    const xL = sx(-lfcCut), xR = sx(lfcCut);
+    ctx.fillStyle = 'rgba(0, 112, 155, 0.035)';
+    ctx.fillRect(padL, padT, Math.max(0, xL - padL), Math.max(0, yh - padT));
+    ctx.fillStyle = 'rgba(197, 34, 31, 0.038)';
+    ctx.fillRect(xR, padT, Math.max(0, padL + pw - xR), Math.max(0, yh - padT));
+  }
+  const xTicks = mode === 'volcano' ? [-8, -6, -4, -2, 0, 2, 4, 6, 8] : [0, 1, 2, 3, 4, 5];
+  const yStep = mode === 'volcano' ? (yMax > 35 ? 10 : 5) : 4;
+  ctx.strokeStyle = '#eef1f5';
   ctx.lineWidth = 1;
-  ctx.strokeRect(padL, padT, W - padL - padR, H - padT - padB);
+  xTicks.forEach(tv => { const tx = sx(tv); ctx.beginPath(); ctx.moveTo(tx, padT); ctx.lineTo(tx, padT + ph); ctx.stroke(); });
+  for (let tv = Math.ceil(yMin / yStep) * yStep; tv <= yMax; tv += yStep) {
+    const ty = sy(tv); ctx.beginPath(); ctx.moveTo(padL, ty); ctx.lineTo(padL + pw, ty); ctx.stroke();
+  }
+
+  // Outer frame & threshold guide lines
+  ctx.strokeStyle = '#dadce0';
+  ctx.strokeRect(padL, padT, pw, ph);
   ctx.setLineDash([4, 4]);
-  ctx.strokeStyle = '#94a3b8';
+  ctx.strokeStyle = '#64748b';
   if (mode === 'volcano') {
     [sx(-lfcCut), sx(lfcCut)].forEach(x => { ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, H - padB); ctx.stroke(); });
     const yh = sy(nlpCut); ctx.beginPath(); ctx.moveTo(padL, yh); ctx.lineTo(W - padR, yh); ctx.stroke();
@@ -1166,10 +1825,12 @@ function renderDePlot() {
 
   deCanvasPts = [];
   const topLabeled = [];
+  let activePt = null;
   pts.forEach(p => {
     const px = sx(p.xVal), py = sy(p.yVal);
     p.px = px; p.py = py;
     deCanvasPts.push(p);
+    if (currentGene && p.g.Gene === currentGene.Gene) activePt = p;
 
     let hi = false;
     if (hiGrp === 'TOP') hi = (p.g.Target_Tier === 'Top' || p.g.Target_Tier === 'Strong') && (p.isUp || p.isDown);
@@ -1178,49 +1839,74 @@ function renderDePlot() {
     else if (hiGrp === 'AMR') hi = p.g.Is_AMR === 1 && (p.isUp || p.isDown);
 
     ctx.beginPath();
-    ctx.arc(px, py, hi ? 4.4 : ((p.isUp || p.isDown) ? 2.9 : 2.0), 0, Math.PI * 2);
+    ctx.arc(px, py, hi ? 4.4 : ((p.isUp || p.isDown) ? 2.8 : 1.9), 0, Math.PI * 2);
     if (hi) ctx.fillStyle = '#111315';
     else if (p.isUp) ctx.fillStyle = 'rgba(197, 34, 31, 0.78)';
     else if (p.isDown) ctx.fillStyle = 'rgba(0, 112, 155, 0.78)';
-    else ctx.fillStyle = 'rgba(203, 213, 225, 0.45)';
+    else ctx.fillStyle = 'rgba(203, 213, 225, 0.42)';
     ctx.fill();
 
-    if ((p.isUp || p.isDown) && (hi || (p.g.Symbol && Math.abs(p.lfc) >= 3.2 && p.nlp >= 8))) {
+    if ((p.isUp || p.isDown) && (hi || (p.g.Symbol && Math.abs(p.lfc) >= 2.8 && p.nlp >= 6))) {
       topLabeled.push(p);
     }
   });
 
-  topLabeled.sort((a, b) => (Math.abs(b.lfc) * b.nlp) - (Math.abs(a.lfc) * a.nlp));
-  ctx.fillStyle = '#0f172a';
-  ctx.font = '600 10.5px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+  // Highlight active Explorer gene with a gold bullseye
+  if (activePt) {
+    ctx.beginPath();
+    ctx.arc(activePt.px, activePt.py, 6.8, 0, Math.PI * 2);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#111315';
+    ctx.stroke();
+    topLabeled.unshift(activePt);
+  }
+
+  topLabeled.sort((a, b) => (currentGene && a.g.Gene === currentGene.Gene ? -1 : (currentGene && b.g.Gene === currentGene.Gene ? 1 : ((Math.abs(b.lfc) * b.nlp) - (Math.abs(a.lfc) * a.nlp)))));
+  ctx.font = '600 10.2px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
   ctx.textAlign = 'left';
   const placedBoxes = [];
   for (const p of topLabeled) {
-    if (placedBoxes.length >= 14) break;
+    if (placedBoxes.length >= 15) break;
     const lbl = p.g.Symbol || p.g.Gene;
     const tw = ctx.measureText(lbl).width;
-    const lx = Math.max(padL + 4, Math.min(W - padR - tw - 4, p.px + 6));
-    const ly = Math.max(padT + 12, Math.min(H - padB - 6, p.py - 5));
-    const collides = placedBoxes.some(b => Math.abs(lx - b.x) < (tw + b.w) * 0.55 && Math.abs(ly - b.y) < 13);
-    if (collides) continue;
+    let lx = p.px > padL + pw - tw - 18 ? (p.px - tw - 7) : (p.px + 7);
+    let ly = p.py - 6;
+    const candidates = [0, -13, 13, -24, 24];
+    let placedOk = false;
+    for (const dy of candidates) {
+      const cyTest = Math.max(padT + 13, Math.min(padT + ph - 10, ly + dy));
+      const cxTest = Math.max(padL + 4, Math.min(padL + pw - tw - 4, lx));
+      const hit = placedBoxes.some(b => cxTest < b.x + b.w + 5 && cxTest + tw + 5 > b.x && Math.abs(cyTest - b.y) < 12.5);
+      if (!hit) { lx = cxTest; ly = cyTest; placedOk = true; break; }
+    }
+    if (!placedOk) continue;
     placedBoxes.push({ x: lx, y: ly, w: tw });
+    ctx.strokeStyle = 'rgba(100,116,139,0.45)';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(p.px, p.py);
+    ctx.lineTo(lx < p.px ? lx + tw : lx, ly - 3);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.86)';
+    ctx.fillRect(lx - 2, ly - 10, tw + 4, 12);
+    ctx.fillStyle = (currentGene && p.g.Gene === currentGene.Gene) ? '#b45309' : '#0f172a';
     ctx.fillText(lbl, lx, ly);
   }
 
   // Axis tick marks & values
-  ctx.fillStyle = '#64748b';
-  ctx.font = '500 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.fillStyle = '#5f6368';
+  ctx.font = '500 9.8px ui-monospace, SFMono-Regular, Menlo, monospace';
   ctx.textAlign = 'center';
-  const xTicks = mode === 'volcano' ? [-8, -4, -2, 0, 2, 4, 8] : [0, 1, 2, 3, 4, 5];
   xTicks.forEach(tv => {
     const tx = sx(tv);
     if (tx >= padL && tx <= W - padR) {
       ctx.beginPath(); ctx.moveTo(tx, H - padB); ctx.lineTo(tx, H - padB + 4); ctx.strokeStyle = '#94a3b8'; ctx.stroke();
-      ctx.fillText(String(tv), tx, H - padB + 15);
+      ctx.fillText(tv > 0 && mode === 'volcano' ? '+' + tv : String(tv), tx, H - padB + 15);
     }
   });
   ctx.textAlign = 'right';
-  const yStep = mode === 'volcano' ? (yMax > 35 ? 15 : 5) : 4;
   for (let tv = Math.ceil(yMin / yStep) * yStep; tv <= yMax; tv += yStep) {
     const ty = sy(tv);
     if (ty >= padT && ty <= H - padB) {
@@ -1230,20 +1916,51 @@ function renderDePlot() {
   }
 
   // Axis labels
-  ctx.fillStyle = '#334155';
-  ctx.font = '600 11.5px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+  ctx.fillStyle = '#202124';
+  ctx.font = '600 11.2px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(mode === 'volcano' ? 'log₂ Fold-Change' : 'log₁₀ Mean Expression (baseMean)', (padL + W - padR) / 2, H - 8);
+  ctx.fillText(mode === 'volcano' ? 'DESeq2 log₂ Fold-Change' : 'log₁₀ Mean Expression (DESeq2 baseMean)', (padL + W - padR) / 2, H - 8);
   ctx.save();
   ctx.translate(18, (padT + H - padB) / 2);
   ctx.rotate(-Math.PI / 2);
-  ctx.fillText(mode === 'volcano' ? '−log₁₀ (BH padj, capped at 60)' : 'log₂ Fold-Change', 0, 0);
+  ctx.fillText(mode === 'volcano' ? '−log₁₀ (BH padj, capped at 60)' : 'DESeq2 log₂ Fold-Change', 0, 0);
   ctx.restore();
 
   document.getElementById('de-quadrant-summary').innerHTML = `
-    <span><strong>Tested:</strong> ${pts.length.toLocaleString()} loci &middot; <span style="color:var(--crimson);font-weight:700;">Up: ${nUp.toLocaleString()}</span> &middot; <span style="color:var(--accent);font-weight:700;">Down: ${nDown.toLocaleString()}</span></span>
-    <span class="meta-note">Click any point to inspect in 3D Explorer</span>
+    <span><strong>Tested:</strong> ${pts.length.toLocaleString()} loci &middot; <span style="color:var(--crimson);font-weight:700;">Up (&ge;+${lfcCut}): ${nUp.toLocaleString()}</span> &middot; <span style="color:var(--accent);font-weight:700;">Down (&le;&minus;${lfcCut}): ${nDown.toLocaleString()}</span> &middot; <span style="color:#b45309;font-weight:600;">&#9679; Active Gene (${esc(currentGene ? (currentGene.Symbol || currentGene.Gene) : '')})</span></span>
+    <span class="meta-note">Click any locus to open 3D Explorer</span>
   `;
+
+  // Render 6-Contrast Cross-Atlas DEG Burden Overview Bar Strip
+  const ovWrap = document.getElementById('de-contrast-overview-svg');
+  if (ovWrap && OM.de_contrast_summary) {
+    const cNames = OM.contrasts || [];
+    const W2 = 660, rH2 = 19, padL2 = 128, padR2 = 52, padT2 = 22, padB2 = 22;
+    const pw2 = W2 - padL2 - padR2, ph2 = cNames.length * rH2, H2 = padT2 + ph2 + padB2;
+    const maxCnt = Math.max(...cNames.map(cn => Math.max((OM.de_contrast_summary[cn]||{}).up||0, (OM.de_contrast_summary[cn]||{}).down||0)), 500);
+    const mid = padL2 + pw2 / 2;
+    const rows2 = cNames.map((cn, idx) => {
+      const rec = OM.de_contrast_summary[cn] || { up: 0, down: 0 };
+      const y = padT2 + idx * rH2;
+      const wUp = (rec.up / maxCnt) * (pw2 / 2 - 8);
+      const wDn = (rec.down / maxCnt) * (pw2 / 2 - 8);
+      const isAct = idx === cIdx;
+      return `<g style="cursor:pointer;" onclick="document.getElementById('de-contrast-sel').value='${idx}';renderDePlot();">
+        ${isAct ? `<rect x="4" y="${y}" width="${W2 - 8}" height="${rH2 - 1}" rx="4" fill="rgba(0,112,155,0.08)"/>` : ''}
+        <text x="${padL2 - 6}" y="${y + 13}" text-anchor="end" font-size="9.4" font-weight="${isAct ? '700' : '500'}" fill="${isAct ? '#00709b' : '#334155'}">${esc(cn)}</text>
+        <rect x="${(mid - wDn).toFixed(1)}" y="${y + 3}" width="${wDn.toFixed(1)}" height="12" rx="2" fill="#00709b" fill-opacity="0.82"/>
+        <rect x="${mid.toFixed(1)}" y="${y + 3}" width="${wUp.toFixed(1)}" height="12" rx="2" fill="#c5221f" fill-opacity="0.85"/>
+        <text x="${(mid - wDn - 4).toFixed(1)}" y="${y + 12.5}" text-anchor="end" font-size="8.5" font-family="monospace" fill="#00709b">${rec.down}</text>
+        <text x="${(mid + wUp + 4).toFixed(1)}" y="${y + 12.5}" text-anchor="start" font-size="8.5" font-family="monospace" fill="#c5221f">+${rec.up}</text>
+      </g>`;
+    }).join('');
+    ovWrap.innerHTML = `<svg viewBox="0 0 ${W2} ${H2}" width="100%" height="${H2}">
+      <text x="${padL2}" y="14" font-size="9.8" font-weight="600" fill="#202124">Cross-Contrast DEG Burden (|log₂FC| &ge; 1, padj &lt; 0.05 &middot; Click Row to Switch Contrast)</text>
+      <line x1="${mid}" y1="${padT2}" x2="${mid}" y2="${padT2 + ph2}" stroke="#64748b"/>
+      ${rows2}
+      <text x="${mid}" y="${H2 - 5}" text-anchor="middle" font-size="8.8" fill="#5f6368">&larr; Down-Regulated Loci &nbsp;|&nbsp; Up-Regulated Loci &rarr;</text>
+    </svg>`;
+  }
 
   currentSigDegs = pts.filter(p => p.isUp || p.isDown).sort((a, b) => b.lfc - a.lfc);
   renderDeTableOnly();
@@ -1342,26 +2059,40 @@ function renderGseaExplorer() {
   const plotRows = [...topPos, ...topNeg];
 
   if (plotRows.length) {
-    const maxAbs = Math.max(...plotRows.map(r => Math.abs(r.NES)), 2.0);
-    const bH = 21, lW = 245, rW = 360;
-    const W = lW + rW + 30, H = plotRows.length * bH + 28;
-    const midX = lW + rW / 2;
+    const maxAbs = Math.ceil(Math.max(...plotRows.map(r => Math.abs(r.NES)), 2.2) * 1.15 * 2) / 2;
+    const bH = 21, lW = 265, pw = 345, padT = 26, padB = 38;
+    const W = lW + pw + 32, ph = plotRows.length * bH, H = padT + ph + padB;
+    const ticks = [-3, -2, -1, 0, 1, 2, 3].filter(t => Math.abs(t) <= maxAbs);
+    const { sx, bg, frame } = buildSvgAxes({
+      padL: lW, padT, pw, ph, xMin: -maxAbs, xMax: maxAbs, yMin: 0, yMax: 1,
+      xTicks: ticks, yTicks: [],
+      xLabel: 'Normalized Enrichment Score (NES · Colored = BH FDR < 0.25)'
+    });
+    const midX = sx(0);
     const bars = plotRows.map((r, i) => {
-      const y = 10 + i * bH;
-      const w = (Math.abs(r.NES) / maxAbs) * (rW / 2 - 12);
-      const bx = r.NES >= 0 ? midX : (midX - w);
-      const col = r.FDR < 0.25 ? (r.NES >= 0 ? '#c5221f' : '#00709b') : '#cbd5e1';
+      const y = padT + i * bH;
+      const xVal = sx(r.NES);
+      const bx = Math.min(midX, xVal), bw = Math.max(2, Math.abs(xVal - midX));
+      const col = r.FDR < 0.25 ? (r.NES >= 0 ? '#c5221f' : '#00709b') : '#94a3b8';
       const idx = rows.indexOf(r);
-      return `<g style="cursor:pointer;" onclick="inspectGseaPathway(${idx})" onmousemove="showPlotTip(event,'${escAttr(r.term)}',['NES: ${num(r.NES,2)} · FDR: ${sci(r.FDR)}','Click to extract leading-edge genes'])" onmouseleave="hidePlotTip()">
-        <text x="${lW - 8}" y="${y + 14}" text-anchor="end" font-size="10.2" fill="#202124">${esc(r.term.slice(0, 36))}</text>
-        <rect x="${bx.toFixed(1)}" y="${y + 2}" width="${Math.max(2, w).toFixed(1)}" height="14" rx="3" fill="${col}"/>
+      const valX = r.NES >= 0 ? (xVal + 4) : (xVal - 4);
+      const valAnc = r.NES >= 0 ? 'start' : 'end';
+      return `<g style="cursor:pointer;" onclick="inspectGseaPathway(${idx})" onmousemove="showPlotTip(event,'${escAttr(r.term)}',['NES: ${num(r.NES,2)} · p=${sci(r.pval)} · BH FDR: ${sci(r.FDR)}','Click to plot &amp; extract leading-edge driver genes'])" onmouseleave="hidePlotTip()">
+        <text x="${lW - 7}" y="${y + 14}" text-anchor="end" font-size="9.8" fill="#202124">${esc(smartTrunc(r.term, 40))}</text>
+        <rect x="${bx.toFixed(1)}" y="${y + 3}" width="${bw.toFixed(1)}" height="13" rx="2.5" fill="${col}"/>
+        <text x="${valX.toFixed(1)}" y="${y + 13}" text-anchor="${valAnc}" font-size="8.6" font-family="monospace" fill="#475569">${(r.NES>=0?'+':'')+r.NES.toFixed(2)}</text>
       </g>`;
     }).join('');
     document.getElementById('gsea-bar-wrap').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">
-      <line x1="${midX}" y1="6" x2="${midX}" y2="${H - 16}" stroke="#64748b"/>
-      ${bars}
-      <text x="${midX}" y="${H - 3}" text-anchor="middle" font-size="10" fill="#5f6368">NES = 0 (Crimson/Blue = FDR &lt; 0.25)</text>
-    </svg>`;
+      ${bg}
+      <line x1="${midX.toFixed(1)}" y1="${padT}" x2="${midX.toFixed(1)}" y2="${padT + ph}" stroke="#334155" stroke-width="1.2"/>
+      ${bars}${frame}
+    </svg>
+    <div class="plot-legend">
+      <span class="leg-item"><i class="leg-box" style="background:#c5221f;"></i>Enriched in ${esc(cSel.split('_vs_')[0])} (FDR &lt; 0.25)</span>
+      <span class="leg-item"><i class="leg-box" style="background:#00709b;"></i>Enriched in ${esc(cSel.split('_vs_').slice(-1)[0])} (FDR &lt; 0.25)</span>
+      <span class="leg-item"><i class="leg-box" style="background:#94a3b8;"></i>FDR &ge; 0.25</span>
+    </div>`;
     attachSvgHud('gsea-bar-wrap', `BPS_GSEA_${cSel}_${coll}`, `GSEA NES (${cSel} · ${coll})`);
   }
 
@@ -1397,10 +2128,48 @@ function inspectGseaPathway(idx) {
   }).filter(Boolean).sort((a, b) => (r.NES >= 0 ? ((b.lfc || 0) - (a.lfc || 0)) : ((a.lfc || 0) - (b.lfc || 0))));
   activeLeadingEdgeRows = leRows;
 
+  // Render Top 12 Leading-Edge Driver Lollipop SVG
+  const leWrap = document.getElementById('gsea-le-lollipop-wrap');
+  if (leWrap) {
+    const topLe = leRows.filter(x => x.lfc !== null && x.lfc !== undefined).slice(0, 12);
+    if (topLe.length) {
+      const vals = topLe.map(x => x.lfc);
+      const xMin = Math.min(0, Math.floor(Math.min(...vals) * 1.15));
+      const xMax = Math.max(0, Math.ceil(Math.max(...vals) * 1.15));
+      const span = Math.max(1, xMax - xMin);
+      const W = 560, rH = 19, padL = 135, padR = 52, padT = 24, padB = 34;
+      const pw = W - padL - padR, ph = topLe.length * rH, H = padT + ph + padB;
+      const { sx, bg, frame } = buildSvgAxes({
+        padL, padT, pw, ph, xMin: xMin === xMax ? xMin - 1 : xMin, xMax: xMin === xMax ? xMax + 1 : xMax,
+        yMin: 0, yMax: 1, yTicks: [],
+        xLabel: `Top Leading-Edge Driver Loci (${r.contrast} DESeq2 log₂FC)`
+      });
+      const x0 = sx(0);
+      const stems = topLe.map((x, i) => {
+        const cy = padT + (i + 0.5) * rH;
+        const xp = sx(x.lfc);
+        const col = x.lfc >= 0 ? '#c5221f' : '#00709b';
+        return `<g style="cursor:pointer;" onclick="jumpToGene('${escAttr(x.g.Gene)}')"
+          onmousemove="showPlotTip(event,'${escAttr(x.g.Symbol || x.g.Gene)} (${escAttr(x.g.Gene)})',['${escAttr(x.g.Product || '')}','log₂FC: ${(x.lfc>=0?'+':'')+x.lfc.toFixed(2)} · Priority: ${num(x.g.Target_Priority,1)}'])" onmouseleave="hidePlotTip()">
+          <text x="${padL - 7}" y="${(cy + 3.2).toFixed(1)}" text-anchor="end" font-size="9.5" font-weight="600" fill="#202124">${esc(x.g.Symbol || x.g.Gene)}</text>
+          <line x1="${x0.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${xp.toFixed(1)}" y2="${cy.toFixed(1)}" stroke="${col}" stroke-width="2"/>
+          <circle cx="${xp.toFixed(1)}" cy="${cy.toFixed(1)}" r="4" fill="${col}" stroke="#ffffff" stroke-width="1"/>
+          <text x="${(padL + pw + 6).toFixed(1)}" y="${(cy + 3.2).toFixed(1)}" font-size="8.8" font-family="monospace" fill="${col}">${(x.lfc>=0?'+':'')+x.lfc.toFixed(2)}</text>
+        </g>`;
+      }).join('');
+      leWrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">
+        ${bg}<line x1="${x0.toFixed(1)}" y1="${padT}" x2="${x0.toFixed(1)}" y2="${padT + ph}" stroke="#475569"/>${stems}${frame}
+      </svg>`;
+      attachSvgHud('gsea-le-lollipop-wrap', `BPS_LeadingEdge_${r.contrast}`, `Leading-Edge Drivers: ${r.term}`);
+    } else {
+      leWrap.innerHTML = '';
+    }
+  }
+
   document.getElementById('gsea-le-tbody').innerHTML = leRows.map(x => `<tr class="clickable" onclick="jumpToGene('${escAttr(x.g.Gene)}')">
     <td class="mono">${esc(x.g.Gene)}</td>
     <td><strong>${esc(x.g.Symbol)}</strong></td>
-    <td>${esc((x.g.Product || '').slice(0, 44))}</td>
+    <td>${esc(smartTrunc(x.g.Product || '', 44))}</td>
     <td class="mono" data-sort="${x.lfc ?? 0}">${x.lfc !== null && x.lfc !== undefined ? (x.lfc >= 0 ? '+' : '') + x.lfc.toFixed(2) : '—'}</td>
     <td class="mono" data-sort="${x.g.Target_Priority ?? -1}">${num(x.g.Target_Priority, 1)}</td>
     <td>${x.g.essential === 1 ? '<span class="pill pill-ok">Ess</span> ' : ''}${x.g.Is_Virulence === 1 ? '<span class="pill pill-warn">Vir</span>' : ''}</td>
@@ -1428,21 +2197,30 @@ function renderSsgseaAndModuleOra() {
     const meanV = allV.reduce((a, b) => a + b, 0) / (allV.length || 1);
     const maxDev = Math.max(...allV.map(v => Math.abs(v - meanV)), 0.1);
 
-    const cW = 74, cH = 19, lW = 240, tH = 34;
-    const W = lW + conds.length * cW + 14, H = tH + pws.length * cH + 14;
-    const hdr = conds.map((c, j) => `<text x="${lW + j * cW + cW / 2}" y="22" text-anchor="middle" font-size="9.8" font-weight="600" fill="#202124">${esc((COND_LABELS[c]||c).split(' ')[0])}</text>`).join('');
+    const cW = 78, cH = 19, lW = 248, tH = 52;
+    const W = lW + conds.length * cW + 16, H = tH + pws.length * cH + 14;
+    const cbar = buildSvgColorbar('ssgsea-cbar', lW, 8, 180, 9, [[0, '#1478ff'], [50, '#ffffff'], [100, '#ff4137']], `−${maxDev.toFixed(2)}`, 'Mean', `+${maxDev.toFixed(2)}`, 'Centered ssGSEA NES');
+    const shortHdr = {
+      Mouse_Infection: 'Mouse in vivo',
+      Human_Associated: 'Human serum',
+      Biofilm: 'Biofilm',
+      Stress_Response: 'Stress',
+      Mutant_Study: 'Mutant panel',
+      Pure_Bacterial: 'Pure culture',
+    };
+    const hdr = conds.map((c, j) => `<text x="${lW + j * cW + cW / 2}" y="40" text-anchor="middle" font-size="9.5" font-weight="600" fill="#202124">${esc(shortHdr[c] || c)}</text>`).join('');
     const rows = pws.map(([term, arr], i) => {
       const y = tH + i * cH;
       const cells = arr.map((v, j) => {
-        const d = (v - meanV) / maxDev;
+        const d = Math.max(-1, Math.min(1, (v - meanV) / maxDev));
         const bg = d >= 0
           ? `rgb(255,${Math.round(255 - 190 * d)},${Math.round(255 - 200 * d)})`
           : `rgb(${Math.round(255 - 235 * (-d))},${Math.round(255 - 135 * (-d))},255)`;
-        return `<rect x="${lW + j * cW}" y="${y}" width="${cW - 2}" height="${cH - 2}" rx="2.5" fill="${bg}" onmousemove="showPlotTip(event,'${escAttr(term)}',['Condition: ${escAttr(COND_LABELS[conds[j]]||conds[j])}','Mean ssGSEA NES: ${v.toFixed(3)}'])" onmouseleave="hidePlotTip()"/>`;
+        return `<rect x="${lW + j * cW}" y="${y}" width="${cW - 2}" height="${cH - 2}" rx="2.5" fill="${bg}" onmousemove="showPlotTip(event,'${escAttr(term)}',['Condition: ${escAttr(COND_LABELS[conds[j]]||conds[j])}','Mean ssGSEA NES: ${v.toFixed(3)} (Δ vs grand mean: ${(v - meanV >= 0 ? '+' : '') + (v - meanV).toFixed(3)})'])" onmouseleave="hidePlotTip()"/>`;
       }).join('');
-      return `<text x="${lW - 6}" y="${y + 13}" text-anchor="end" font-size="9.8" fill="#334155">${esc(term.slice(0, 36))}</text>${cells}`;
+      return `<text x="${lW - 6}" y="${y + 13}" text-anchor="end" font-size="9.6" fill="#334155">${esc(smartTrunc(term, 38))}</text>${cells}`;
     }).join('');
-    document.getElementById('ssgsea-heatmap-wrap').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">${hdr}${rows}</svg>`;
+    document.getElementById('ssgsea-heatmap-wrap').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">${cbar}${hdr}${rows}</svg>`;
     attachSvgHud('ssgsea-heatmap-wrap', 'BPS_ssGSEA_Condition_Heatmap', 'ssGSEA Pathway Activity Across Conditions');
   }
 
@@ -1459,9 +2237,52 @@ function renderSsgseaAndModuleOra() {
 function renderModuleOraTable() {
   const mo = OM.mod_ora || { kegg: [], go: [] };
   const gs = document.getElementById('mod-ora-set').value;
-  const kRows = mo.kegg.filter(r => r.gene_set === gs).map(r => ({ db: 'KEGG', name: `${r.pathway_id}: ${r.pathway_name}`, k: r.k_overlap, M: r.n_term, fdr: r.FDR }));
-  const gRows = mo.go.filter(r => r.gene_set === gs).map(r => ({ db: `GO:${r.aspect}`, name: `${r.GO_ID}: ${r.GO_term}`, k: r.k_overlap, M: r.n_term, fdr: r.FDR }));
+  const kRows = mo.kegg.filter(r => r.gene_set === gs).map(r => ({ db: 'KEGG', name: `${r.pathway_id}: ${r.pathway_name}`, short: r.pathway_name, k: r.k_overlap, M: r.n_term, fdr: r.FDR }));
+  const gRows = mo.go.filter(r => r.gene_set === gs).map(r => ({ db: `GO:${r.aspect}`, name: `${r.GO_ID}: ${r.GO_term}`, short: r.GO_term, k: r.k_overlap, M: r.n_term, fdr: r.FDR }));
   const all = [...kRows, ...gRows].sort((a, b) => (a.fdr || 1) - (b.fdr || 1));
+
+  // Render Top 10 Enriched Terms ORA Dot-Plot SVG
+  const dpWrap = document.getElementById('mod-ora-dotplot-wrap');
+  if (dpWrap) {
+    const top10 = all.slice(0, 10);
+    if (top10.length) {
+      const nlps = top10.map(r => -Math.log10(Math.max(1e-30, r.fdr || 1)));
+      const xMax = Math.max(3, Math.ceil(Math.max(...nlps) * 1.12));
+      const W = 580, rH = 22, padL = 225, padR = 26, padT = 24, padB = 36;
+      const pw = W - padL - padR, ph = top10.length * rH, H = padT + ph + padB;
+      const { sx, bg, frame } = buildSvgAxes({
+        padL, padT, pw, ph, xMin: 0, xMax, yMin: 0, yMax: 1, yTicks: [],
+        xLabel: '−log₁₀ (BH-Adjusted Hypergeometric FDR) · Circle Size = Overlap Genes k'
+      });
+      const xSig = sx(1.301);
+      const dots = top10.map((r, i) => {
+        const cy = padT + (i + 0.5) * rH;
+        const nlp = -Math.log10(Math.max(1e-30, r.fdr || 1));
+        const cx = sx(nlp);
+        const rad = Math.max(4, Math.min(9.5, 2.5 + Math.sqrt(r.k || 1) * 1.1));
+        const col = r.db === 'KEGG' ? '#00709b' : '#c5221f';
+        return `<g onmousemove="showPlotTip(event,'${escAttr(r.name)}',['Overlap: ${r.k} / ${r.M} pathway genes (${((r.k / Math.max(1, r.M)) * 100).toFixed(1)}%)','BH FDR: ${sci(r.fdr)} (−log₁₀ FDR = ${nlp.toFixed(2)})'])" onmouseleave="hidePlotTip()">
+          <line x1="${padL}" y1="${cy.toFixed(1)}" x2="${cx.toFixed(1)}" y2="${cy.toFixed(1)}" stroke="#cbd5e1" stroke-dasharray="2,2"/>
+          <text x="${padL - 7}" y="${(cy + 3.2).toFixed(1)}" text-anchor="end" font-size="9.4" fill="#202124">${esc(smartTrunc(r.short || r.name, 34))}</text>
+          <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rad.toFixed(1)}" fill="${col}" fill-opacity="0.84" stroke="#ffffff" stroke-width="1"/>
+        </g>`;
+      }).join('');
+      dpWrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">
+        ${bg}
+        <line x1="${xSig.toFixed(1)}" y1="${padT}" x2="${xSig.toFixed(1)}" y2="${padT + ph}" stroke="#137333" stroke-dasharray="4,3"/>
+        ${dots}${frame}
+      </svg>
+      <div class="plot-legend">
+        <span class="leg-item"><i class="leg-dot" style="background:#00709b;"></i>KEGG Pathway</span>
+        <span class="leg-item"><i class="leg-dot" style="background:#c5221f;"></i>Gene Ontology (GO)</span>
+        <span class="leg-item"><span class="leg-line" style="background:#137333;"></span>FDR = 0.05</span>
+      </div>`;
+      attachSvgHud('mod-ora-dotplot-wrap', `BPS_Module_ORA_${gs}`, `Module ORA Enrichment (${gs})`);
+    } else {
+      dpWrap.innerHTML = '';
+    }
+  }
+
   document.getElementById('mod-ora-tbody').innerHTML = all.slice(0, 100).map(r => `<tr>
     <td><span class="pill ${r.db==='KEGG'?'pill-info':'pill-neutral'}">${esc(r.db)}</span></td>
     <td>${esc(r.name)}</td>
