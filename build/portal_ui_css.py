@@ -480,6 +480,12 @@ PORTAL_CSS = r"""
     color: var(--ink);
     background: #ffffff;
   }
+  select {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 32px;
+  }
   textarea.batch-area {
     width: 100%;
     min-height: 96px;
@@ -850,9 +856,13 @@ PORTAL_CSS = r"""
     vertical-align: middle;
   }
   #mmgbsa-table th, #mmgbsa-table td {
-    padding: 6px 6.5px;
-    font-size: 0.74rem;
+    padding: 5px 5px;
+    font-size: 0.72rem;
   }
+  #mmgbsa-table th { font-size: 0.69rem; }
+  #mmgbsa-table td:nth-child(2) { max-width: 78px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #mmgbsa-table td:nth-child(3) { max-width: 108px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #mmgbsa-table .pill { padding: 2px 6px; font-size: 0.67rem; }
   th {
     background: #fafafa;
     position: sticky;

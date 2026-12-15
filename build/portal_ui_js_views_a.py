@@ -48,9 +48,12 @@ function renderQuickGenePicker() {
     const seen = new Set(flagGenes.map(g => g.Gene));
     list = [...flagGenes, ...GENES.filter(g => !seen.has(g.Gene)).slice(0, 180)];
   }
-  sel.innerHTML = list.map(g =>
-    `<option value="${escAttr(g.Gene)}">${esc(g.Symbol || g.Gene)} (${esc(g.Gene)}) · P=${num(g.Target_Priority,1)} · ${esc(smartTrunc(g.Product || '', 36))}</option>`
-  ).join('');
+  sel.innerHTML = list.map(g => {
+    const lbl = (g.Symbol && g.Symbol !== g.Gene)
+      ? `${g.Symbol} (${g.Gene}) · P=${num(g.Target_Priority, 1)}`
+      : `${g.Gene} · P=${num(g.Target_Priority, 1)}`;
+    return `<option value="${escAttr(g.Gene)}" title="${escAttr(g.Product || '')}">${esc(lbl)}</option>`;
+  }).join('');
   if (currentGene && list.some(g => g.Gene === currentGene.Gene)) sel.value = currentGene.Gene;
 }
 

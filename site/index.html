@@ -512,6 +512,12 @@
     color: var(--ink);
     background: #ffffff;
   }
+  select {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 32px;
+  }
   textarea.batch-area {
     width: 100%;
     min-height: 96px;
@@ -882,9 +888,13 @@
     vertical-align: middle;
   }
   #mmgbsa-table th, #mmgbsa-table td {
-    padding: 6px 6.5px;
-    font-size: 0.74rem;
+    padding: 5px 5px;
+    font-size: 0.72rem;
   }
+  #mmgbsa-table th { font-size: 0.69rem; }
+  #mmgbsa-table td:nth-child(2) { max-width: 78px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #mmgbsa-table td:nth-child(3) { max-width: 108px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #mmgbsa-table .pill { padding: 2px 6px; font-size: 0.67rem; }
   th {
     background: #fafafa;
     position: sticky;
@@ -1343,7 +1353,7 @@
               <option value="PDB">Experimental PDB Loci (122)</option>
               <option value="DARK">Predicted Dark-Matter (1,456)</option>
             </select>
-            <select id="exp-gene-select" onchange="selectGene(this.value)" style="max-width:232px;font-weight:600;text-overflow:ellipsis;" aria-label="Select locus"></select>
+            <select id="exp-gene-select" onchange="selectGene(this.value)" style="max-width:268px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" aria-label="Select locus"></select>
             <span id="gd-badges" style="display:inline-flex;gap:5px;flex-wrap:wrap;"></span>
           </div>
           <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
@@ -2249,7 +2259,7 @@
         <div class="notice-banner">
           <strong>In-Silico Selectivity Hedging:</strong> <code>Glide SP</code> and <code>Prime MM-GBSA</code> free energies (OPLS4 + VSGB 2.1) rank structural pocket complementarity and counter-screen against human mitochondrial F1-ATPase subunit beta (<code>ATP5F1B</code>, <code>P06576</code>, Walker A P-loop <code>GGAGVGKT</code>). Positive <code>&Delta;&Delta;G_sel &ge; +3.0 kcal/mol</code> prioritizes selective chemotypes for experimental ATPase enzymology. Click <strong>3D Pose</strong> on any row to inspect the docked complex in 3Dmol.js.
         </div>
-        <div class="grid-2">
+        <div class="grid-equal">
           <div class="card">
             <div class="card-head">
               <div>
@@ -2295,10 +2305,10 @@
                     <th>3D</th>
                     <th class="sortable" onclick="sortTableBy('mmgbsa-table',1,'str')">Target</th>
                     <th class="sortable" onclick="sortTableBy('mmgbsa-table',2,'str')">Compound</th>
-                    <th class="sortable" onclick="sortTableBy('mmgbsa-table',3,'num')">Glide SP</th>
-                    <th class="sortable" onclick="sortTableBy('mmgbsa-table',4,'num')">Bact. &Delta;G</th>
-                    <th class="sortable" onclick="sortTableBy('mmgbsa-table',5,'num')" title="Human Mitochondrial ATP5F1B Prime MM-GBSA ΔG_bind (kcal/mol)">Human &Delta;G</th>
-                    <th class="sortable" data-term="ddg_sel" onclick="sortTableBy('mmgbsa-table',6,'num')">&Delta;&Delta;G Sel.</th>
+                    <th class="sortable" onclick="sortTableBy('mmgbsa-table',3,'num')" title="Schrödinger Glide SP Docking Score (kcal/mol)">Glide</th>
+                    <th class="sortable" onclick="sortTableBy('mmgbsa-table',4,'num')" title="Bacterial Target Prime MM-GBSA ΔG_bind (kcal/mol)">Bact &Delta;G</th>
+                    <th class="sortable" onclick="sortTableBy('mmgbsa-table',5,'num')" title="Human Mitochondrial ATP5F1B Prime MM-GBSA ΔG_bind (kcal/mol)">Hum &Delta;G</th>
+                    <th class="sortable" data-term="ddg_sel" onclick="sortTableBy('mmgbsa-table',6,'num')" title="Selectivity ΔΔG = Human ATP5F1B ΔG − Bacterial ΔG (kcal/mol)">&Delta;&Delta;G</th>
                     <th>Window</th>
                   </tr>
                 </thead>
@@ -4211,9 +4221,12 @@ function renderQuickGenePicker() {
     const seen = new Set(flagGenes.map(g => g.Gene));
     list = [...flagGenes, ...GENES.filter(g => !seen.has(g.Gene)).slice(0, 180)];
   }
-  sel.innerHTML = list.map(g =>
-    `<option value="${escAttr(g.Gene)}">${esc(g.Symbol || g.Gene)} (${esc(g.Gene)}) · P=${num(g.Target_Priority,1)} · ${esc(smartTrunc(g.Product || '', 36))}</option>`
-  ).join('');
+  sel.innerHTML = list.map(g => {
+    const lbl = (g.Symbol && g.Symbol !== g.Gene)
+      ? `${g.Symbol} (${g.Gene}) · P=${num(g.Target_Priority, 1)}`
+      : `${g.Gene} · P=${num(g.Target_Priority, 1)}`;
+    return `<option value="${escAttr(g.Gene)}" title="${escAttr(g.Product || '')}">${esc(lbl)}</option>`;
+  }).join('');
   if (currentGene && list.some(g => g.Gene === currentGene.Gene)) sel.value = currentGene.Gene;
 }
 
@@ -7211,21 +7224,34 @@ function renderSelectivityView() {
 
     // Non-colliding callout labels for top bacterial-selective complexes
     const topCallouts = [...pairs].sort((a, b) => (b.ddG_Selectivity_vs_ATP5F1B || 0) - (a.ddG_Selectivity_vs_ATP5F1B || 0)).slice(0, 6);
-    const placedBoxes = [];
+    const placedBoxes = [
+      // Reserve top-left green banner & bottom-right red zone title so labels never collide with headers
+      [padL + 2, padT + 2, padL + 335, padT + 22],
+      [padL + pw - 275, padT + ph - 22, padL + pw - 2, padT + ph - 2],
+    ];
     const calloutSvg = topCallouts.map(r => {
       const cx = sx(r.MMGBSA_dG_Bind_kcal_mol), cy = sy(r.Human_ATP5F1B_dG_Bind_kcal_mol);
       const txt = `${r.Target_Symbol}:${smartTrunc(r.Compound, 13)} (+${num(r.ddG_Selectivity_vs_ATP5F1B, 1)})`;
-      const tw = txt.length * 5.2 + 8;
-      const offsets = [[8, -8], [8, 12], [-tw - 6, -8], [-tw - 6, 12], [10, -20]];
+      const tw = Math.ceil(txt.length * 6.05 + 12);
+      const pad = 4;
+      const offsets = [
+        [10, -8], [10, 14], [-tw - 10, -8], [-tw - 10, 14],
+        [10, -24], [10, 30], [-tw - 10, -24], [-tw - 10, 30],
+        [14, -40], [-tw - 14, -40], [14, 46], [-tw - 14, 46],
+        [-tw / 2, -26], [-tw / 2, 32], [18, -56], [-tw - 18, -56]
+      ];
       for (const [dx, dy] of offsets) {
         const lx = cx + dx, ly = cy + dy;
-        if (lx < padL + 3 || lx + tw > padL + pw - 3 || ly < padT + 11 || ly > padT + ph - 4) continue;
-        const box = [lx - 2, ly - 10, lx + tw, ly + 3];
+        if (lx < padL + 4 || lx + tw > padL + pw - 4 || ly < padT + 24 || ly > padT + ph - 18) continue;
+        const box = [lx - 3 - pad, ly - 10.5 - pad, lx + tw + 1 + pad, ly + 3.5 + pad];
         if (!placedBoxes.some(b => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]))) {
           placedBoxes.push(box);
-          return `<line x1="${cx.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${(lx + (dx < 0 ? tw - 2 : 2)).toFixed(1)}" y2="${(ly - 3).toFixed(1)}" stroke="#64748b" stroke-width="0.8"/>` +
-            `<rect x="${(lx - 2).toFixed(1)}" y="${(ly - 9.5).toFixed(1)}" width="${tw.toFixed(1)}" height="12" rx="2.5" fill="rgba(255,255,255,0.88)"/>` +
-            `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" font-size="8.8" font-weight="600" fill="#0f172a">${esc(txt)}</text>`;
+          const anchorX = dx < -tw * 0.5 ? lx + tw - 2 : (dx > 0 ? lx + 2 : lx + tw / 2);
+          return `<g class="mmgbsa-callout">
+            <line x1="${cx.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${anchorX.toFixed(1)}" y2="${(ly - 3).toFixed(1)}" stroke="#64748b" stroke-width="0.85"/>
+            <rect x="${(lx - 2.5).toFixed(1)}" y="${(ly - 10).toFixed(1)}" width="${tw.toFixed(1)}" height="13.5" rx="3" fill="rgba(255,255,255,0.92)" stroke="#e2e8f0" stroke-width="0.7"/>
+            <text x="${(lx + 1).toFixed(1)}" y="${ly.toFixed(1)}" font-size="8.6" font-weight="600" fill="#0f172a">${esc(txt)}</text>
+          </g>`;
         }
       }
       return '';
@@ -7260,10 +7286,11 @@ function renderSelectivityView() {
       : ((r.Selectivity_Window || '').startsWith('Moderate') ? 'pill-warn'
       : ((r.Selectivity_Window || '').startsWith('Off-target') ? 'pill-bad' : 'pill-neutral'));
     const isAct = activeRec && r.Target_Symbol === activeRec.Target_Symbol && r.Compound === activeRec.Compound;
+    const tgtLbl = r.Target_Symbol === 'ATP5F1B_human' ? 'ATP5F1B' : r.Target_Symbol;
     return `<tr class="clickable" style="${isAct ? 'background:rgba(0,112,155,0.07);' : ''}" onclick="selectMmgbsaDecomp('${escAttr(r.Target_Symbol)}','${escAttr(r.Compound)}')">
-      <td><button class="btn-subtle" style="height:23px;padding:0 7px;font-size:0.71rem;" onclick="event.stopPropagation();openDockedPose3D('${escAttr(r.Target_Symbol)}','${escAttr(r.Compound)}')">Pose</button></td>
-      <td><strong>${esc(r.Target_Symbol)}</strong></td>
-      <td>${esc(r.Compound)}</td>
+      <td><button class="btn-subtle" style="height:22px;padding:0 6px;font-size:0.69rem;" onclick="event.stopPropagation();openDockedPose3D('${escAttr(r.Target_Symbol)}','${escAttr(r.Compound)}')">Pose</button></td>
+      <td title="${escAttr(r.Target_Symbol)}"><strong>${esc(tgtLbl)}</strong></td>
+      <td title="${escAttr(r.Compound)}">${esc(r.Compound)}</td>
       <td class="mono" data-sort="${r.Docking_Score_kcal_mol ?? 0}">${num(r.Docking_Score_kcal_mol, 2)}</td>
       <td class="mono" data-sort="${r.MMGBSA_dG_Bind_kcal_mol ?? 0}">${num(r.MMGBSA_dG_Bind_kcal_mol, 2)}</td>
       <td class="mono" data-sort="${r.Human_ATP5F1B_dG_Bind_kcal_mol ?? 0}">${num(r.Human_ATP5F1B_dG_Bind_kcal_mol, 2)}</td>

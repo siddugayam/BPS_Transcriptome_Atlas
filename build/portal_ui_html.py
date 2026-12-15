@@ -116,7 +116,7 @@ PORTAL_BODY_HTML = r"""
               <option value="PDB">Experimental PDB Loci (122)</option>
               <option value="DARK">Predicted Dark-Matter (1,456)</option>
             </select>
-            <select id="exp-gene-select" onchange="selectGene(this.value)" style="max-width:232px;font-weight:600;text-overflow:ellipsis;" aria-label="Select locus"></select>
+            <select id="exp-gene-select" onchange="selectGene(this.value)" style="max-width:268px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" aria-label="Select locus"></select>
             <span id="gd-badges" style="display:inline-flex;gap:5px;flex-wrap:wrap;"></span>
           </div>
           <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
@@ -1022,7 +1022,7 @@ PORTAL_BODY_HTML = r"""
         <div class="notice-banner">
           <strong>In-Silico Selectivity Hedging:</strong> <code>Glide SP</code> and <code>Prime MM-GBSA</code> free energies (OPLS4 + VSGB 2.1) rank structural pocket complementarity and counter-screen against human mitochondrial F1-ATPase subunit beta (<code>ATP5F1B</code>, <code>P06576</code>, Walker A P-loop <code>GGAGVGKT</code>). Positive <code>&Delta;&Delta;G_sel &ge; +3.0 kcal/mol</code> prioritizes selective chemotypes for experimental ATPase enzymology. Click <strong>3D Pose</strong> on any row to inspect the docked complex in 3Dmol.js.
         </div>
-        <div class="grid-2">
+        <div class="grid-equal">
           <div class="card">
             <div class="card-head">
               <div>
@@ -1068,10 +1068,10 @@ PORTAL_BODY_HTML = r"""
                     <th>3D</th>
                     <th class="sortable" onclick="sortTableBy('mmgbsa-table',1,'str')">Target</th>
                     <th class="sortable" onclick="sortTableBy('mmgbsa-table',2,'str')">Compound</th>
-                    <th class="sortable" onclick="sortTableBy('mmgbsa-table',3,'num')">Glide SP</th>
-                    <th class="sortable" onclick="sortTableBy('mmgbsa-table',4,'num')">Bact. &Delta;G</th>
-                    <th class="sortable" onclick="sortTableBy('mmgbsa-table',5,'num')" title="Human Mitochondrial ATP5F1B Prime MM-GBSA ΔG_bind (kcal/mol)">Human &Delta;G</th>
-                    <th class="sortable" data-term="ddg_sel" onclick="sortTableBy('mmgbsa-table',6,'num')">&Delta;&Delta;G Sel.</th>
+                    <th class="sortable" onclick="sortTableBy('mmgbsa-table',3,'num')" title="Schrödinger Glide SP Docking Score (kcal/mol)">Glide</th>
+                    <th class="sortable" onclick="sortTableBy('mmgbsa-table',4,'num')" title="Bacterial Target Prime MM-GBSA ΔG_bind (kcal/mol)">Bact &Delta;G</th>
+                    <th class="sortable" onclick="sortTableBy('mmgbsa-table',5,'num')" title="Human Mitochondrial ATP5F1B Prime MM-GBSA ΔG_bind (kcal/mol)">Hum &Delta;G</th>
+                    <th class="sortable" data-term="ddg_sel" onclick="sortTableBy('mmgbsa-table',6,'num')" title="Selectivity ΔΔG = Human ATP5F1B ΔG − Bacterial ΔG (kcal/mol)">&Delta;&Delta;G</th>
                     <th>Window</th>
                   </tr>
                 </thead>
