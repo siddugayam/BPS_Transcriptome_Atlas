@@ -21,7 +21,7 @@ for p in 16_genomic_context 17_protein_features 18_drug_data 19_operons 20_drug_
          38_amr_host 39_study_methodology 40_clinical_and_pharmacology \
          41_chembl_and_medchem 42_pdb_interpro_string 43_host_targets_and_literature \
          44_alphafold_pae_and_foldseek 45_integrate_translational_v13 46_mmgbsa_and_selectivity \
-         47_qsar_and_mmpa 48_integrate_v14 49_build_static_portal ; do
+         47_qsar_and_mmpa 48_integrate_v14 50_upgrade_and_enrich_v15 49_build_static_portal ; do
   echo "== $p =="; python3 $B/$p.py || echo "  (cached/skipped $p)"
 done
 [ -f "$B/34_bmallei.sh" ] && { echo "== 34 bmallei =="; bash $B/34_bmallei.sh || echo "  (cached/skipped 34)"; }

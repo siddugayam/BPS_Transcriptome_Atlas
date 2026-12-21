@@ -1,9 +1,9 @@
 # Database Schema — `bps_transcriptome.db`
 
-Auto-generated from the live SQLite database. 92 tables + 3 views.
+Auto-generated from the live SQLite database. 94 tables + 3 views.
 
 ### `_tables` 
-Rows: **86**
+Rows: **88**
 
 | column | type |
 |--------|------|
@@ -216,7 +216,7 @@ Rows: **6,375**
 Indexed: 1 index(es).
 
 ### `chembl_bioactivities` 
-_ChEMBL experimental B. pseudomallei bioactivities: 578 whole-cell MIC/MIC90 records + 269 single-protein IC50/Ki/Kd enzyme records._  
+_ChEMBL quantitative & censored bioactivity records for B. pseudomallei targets and whole-cell MIC assays (with is_exact_measurement indicator)._  
 Rows: **847**
 
 | column | type |
@@ -239,8 +239,9 @@ Rows: **847**
 | `assay_description` | TEXT |
 | `document_year` | INTEGER |
 | `pubmed_id` | INTEGER |
+| `is_exact_measurement` | INTEGER |
 
-Indexed: 3 index(es).
+Indexed: 2 index(es).
 
 ### `chembl_drugs_and_warnings` 
 _ChEMBL drug profiles (max clinical phase, approval year, oral/parenteral route, ATC codes, US black-box & regulatory safety warnings)._  
@@ -268,8 +269,8 @@ Rows: **31**
 Indexed: 2 index(es).
 
 ### `clinical_trials` 
-_ClinicalTrials.gov registered melioidosis & B. pseudomallei clinical studies (NCT ID, phase, status, enrollment, regimens, endpoints)._  
-Rows: **13**
+_ClinicalTrials.gov v2 registry of melioidosis, ARV-1801, and Burkholderia interventional, diagnostic, and observational clinical studies._  
+Rows: **23**
 
 | column | type |
 |--------|------|
@@ -289,8 +290,10 @@ Rows: **13**
 | `has_results` | INTEGER |
 | `brief_summary` | TEXT |
 | `trial_url` | TEXT |
+| `std_ages` | TEXT |
+| `clinical_scope` | TEXT |
 
-Indexed: 2 index(es).
+Indexed: 1 index(es).
 
 ### `coexpression_edges` 
 _Gene co-expression network edges (|Spearman rho| >= 0.85 on limma batch-corrected VST across 201 Tier A/B samples, top 2,000 HVGs): source, target, weight._  
@@ -338,12 +341,12 @@ Rows: **394**
 Indexed: 1 index(es).
 
 ### `curated_literature` 
-_90 deduplicated open-access Europe PMC / PubMed translational papers spanning melioidosis clinical trials, transcriptomics, drug discovery, and host immunity._  
-Rows: **90**
+_Peer-reviewed Burkholderia pseudomallei and melioidosis bibliography (Europe PMC + NCBI PubMed) with direct PubMed links, DOIs, abstracts, and matched gene/drug entities._  
+Rows: **268**
 
 | column | type |
 |--------|------|
-| `pmid` | INTEGER |
+| `pmid` | TEXT |
 | `pmcid` | TEXT |
 | `doi` | TEXT |
 | `title` | TEXT |
@@ -354,8 +357,10 @@ Rows: **90**
 | `topic_category` | TEXT |
 | `matched_entities` | TEXT |
 | `europepmc_url` | TEXT |
+| `pubmed_url` | TEXT |
+| `abstract_snippet` | TEXT |
 
-Indexed: 2 index(es).
+Indexed: 1 index(es).
 
 ### `deg_annotated` 
 _Host-vs-nonhost DESeq2 results annotated with gene product, network module, hub degree and DE class._  
@@ -438,8 +443,8 @@ Rows: **16**
 | `Drug_like` | INTEGER |
 
 ### `drug_target_crossref` 
-_Drug targets cross-referenced to validated antibacterial/anti-virulence target families, ChEMBL/DrugBank, and cross-species orthologs (broad-spectrum evidence)._  
-Rows: **1,487**
+_Full-genome drug-target cross-reference (all 6,425 loci) mapped to validated antibacterial/anti-virulence families, ChEMBL/DrugBank, and cross-species orthologs._  
+Rows: **6,425**
 
 | column | type |
 |--------|------|
@@ -448,7 +453,6 @@ Rows: **1,487**
 | `Product_Final` | TEXT |
 | `UniProt` | TEXT |
 | `Priority_Index` | REAL |
-| `Target_Tier` | TEXT |
 | `Druggable_Family` | TEXT |
 | `Known_Drug_Class` | TEXT |
 | `Example_Drugs` | TEXT |
@@ -458,12 +462,13 @@ Rows: **1,487**
 | `DrugBank` | TEXT |
 | `Pfam` | TEXT |
 | `InterPro` | TEXT |
-| `Conservation_breadth` | REAL |
-| `Broad_Spectrum` | REAL |
+| `Conservation_breadth` | INTEGER |
+| `Broad_Spectrum` | INTEGER |
 | `Ortholog_organisms` | TEXT |
-| `Is_AMR` | REAL |
-| `Is_Virulence` | REAL |
+| `Is_AMR` | INTEGER |
+| `Is_Virulence` | INTEGER |
 | `Known_Target_Evidence` | INTEGER |
+| `Target_Tier` | TEXT |
 
 Indexed: 1 index(es).
 
@@ -641,6 +646,43 @@ Rows: **7**
 | `P_Value` | REAL |
 | `FDR` | REAL |
 
+### `gene_biochemistry_xrefs` 
+_Full-genome per-gene biochemical catalysis, Rhea reactions, cofactors, metabolic pathways, subunit stoichiometry, molecule processing spans, curated PubMed PMIDs, and external resource URLs._  
+Rows: **6,425**
+
+| column | type |
+|--------|------|
+| `Gene` | TEXT |
+| `Legacy_Locus` | TEXT |
+| `Symbol` | TEXT |
+| `UniProt` | TEXT |
+| `Reviewed_Status` | TEXT |
+| `Mass_Da` | REAL |
+| `EC_Number` | TEXT |
+| `Rhea_IDs` | TEXT |
+| `Catalytic_Activity` | TEXT |
+| `Cofactors` | TEXT |
+| `Activity_Regulation` | TEXT |
+| `Metabolic_Pathway` | TEXT |
+| `Subunit_Structure` | TEXT |
+| `PTM_Notes` | TEXT |
+| `Processing_Summary` | TEXT |
+| `Signal_Peptide_Span` | TEXT |
+| `Mature_Chain_Span` | TEXT |
+| `Lipidation_Sites` | TEXT |
+| `Disulfide_Bonds` | TEXT |
+| `Curated_PMIDs` | TEXT |
+| `N_Locus_Specific_PMIDs` | INTEGER |
+| `PubMed_Search_URL` | TEXT |
+| `UniProt_URL` | TEXT |
+| `AlphaFold_URL` | TEXT |
+| `NCBI_Protein_URL` | TEXT |
+| `KEGG_Gene_URL` | TEXT |
+| `InterPro_URL` | TEXT |
+| `STRING_URL` | TEXT |
+
+Indexed: 1 index(es).
+
 ### `gene_coordinates` 
 _Genomic coordinates (replicon, start, end, strand, order) per gene — for operon / genomic-neighbour context._  
 Rows: **6,425**
@@ -768,7 +810,7 @@ Rows: **6,425**
 | `sz` | BLOB |
 
 ### `gene_search_idx` 
-Rows: **106**
+Rows: **105**
 
 | column | type |
 |--------|------|
@@ -841,7 +883,7 @@ Rows: **145**
 | `pathogenicity_island` | INTEGER |
 
 ### `go_enrichment` 
-_GO over-representation per module / in-host set (hypergeometric, BH-FDR)._  
+_GO over-representation per module / in-host set (exact hypergeometric tail, unbiased full-term BH-FDR)._  
 Rows: **770**
 
 | column | type |
@@ -1030,7 +1072,7 @@ Rows: **317**
 Indexed: 3 index(es).
 
 ### `kegg_enrichment` 
-_KEGG pathway over-representation per module / in-host set._  
+_KEGG pathway over-representation per module / in-host set (exact hypergeometric tail, unbiased full-term BH-FDR)._  
 Rows: **307**
 
 | column | type |
@@ -1098,7 +1140,7 @@ Rows: **29**
 Indexed: 2 index(es).
 
 ### `mmpa_matched_pairs` 
-_Hussain-Rea 1-cut/2-cut matched molecular pair transformations (Delta_Activity, Delta_cLogP, Delta_TPSA) across ChEMBL B. pseudomallei endpoints._  
+_Hussain-Rea 1-cut/2-cut matched molecular pair transformations (4-sig-fig Fold_Change, Delta_Activity, Delta_cLogP, Delta_TPSA)._  
 Rows: **262**
 
 | column | type |
@@ -1125,18 +1167,14 @@ Rows: **262**
 | `Abs_Delta_Activity` | REAL |
 | `Fold_Change` | REAL |
 
-Indexed: 3 index(es).
-
 ### `module_activity_by_class` 
-_Mean module activity per study/condition class._  
+_Mean library-normalized log2(TPM+1) module activity per study condition class across all 38 co-expression modules._  
 Rows: **6**
 
 | column | type |
 |--------|------|
 | `Study_Class` | TEXT |
 | `Module_1` | REAL |
-| `Module_10` | REAL |
-| `Module_11` | REAL |
 | `Module_2` | REAL |
 | `Module_3` | REAL |
 | `Module_4` | REAL |
@@ -1145,6 +1183,35 @@ Rows: **6**
 | `Module_7` | REAL |
 | `Module_8` | REAL |
 | `Module_9` | REAL |
+| `Module_10` | REAL |
+| `Module_11` | REAL |
+| `Module_12` | REAL |
+| `Module_13` | REAL |
+| `Module_14` | REAL |
+| `Module_15` | REAL |
+| `Module_16` | REAL |
+| `Module_17` | REAL |
+| `Module_18` | REAL |
+| `Module_19` | REAL |
+| `Module_20` | REAL |
+| `Module_21` | REAL |
+| `Module_22` | REAL |
+| `Module_23` | REAL |
+| `Module_24` | REAL |
+| `Module_25` | REAL |
+| `Module_26` | REAL |
+| `Module_27` | REAL |
+| `Module_28` | REAL |
+| `Module_29` | REAL |
+| `Module_30` | REAL |
+| `Module_31` | REAL |
+| `Module_32` | REAL |
+| `Module_33` | REAL |
+| `Module_34` | REAL |
+| `Module_35` | REAL |
+| `Module_36` | REAL |
+| `Module_37` | REAL |
+| `Module_38` | REAL |
 
 ### `module_summary` 
 _Functional identity of each co-expression module: label, size, enriched KEGG/GO, top product keywords._  
@@ -1186,6 +1253,37 @@ Rows: **2,558**
 | `Gene` | TEXT |
 | `Symbol` | TEXT |
 | `Product` | TEXT |
+
+### `openfda_drug_labels` 
+_Official US FDA SPL drug labels (NDA/ANDA/BLA, Boxed Warnings, Indications, Mechanism, Microbiology, Pharmacology, Dosing, DailyMed links) and top FAERS MedDRA adverse events via openFDA._  
+Rows: **23**
+
+| column | type |
+|--------|------|
+| `compound` | TEXT |
+| `drug_role` | TEXT |
+| `generic_name` | TEXT |
+| `brand_names` | TEXT |
+| `application_number` | TEXT |
+| `spl_set_id` | TEXT |
+| `route` | TEXT |
+| `pharm_class_epc` | TEXT |
+| `pharm_class_moa` | TEXT |
+| `unii` | TEXT |
+| `has_boxed_warning` | INTEGER |
+| `boxed_warning` | TEXT |
+| `indications_and_usage` | TEXT |
+| `mechanism_of_action` | TEXT |
+| `microbiology_summary` | TEXT |
+| `clinical_pharmacology` | TEXT |
+| `dosage_and_administration` | TEXT |
+| `warnings_and_precautions` | TEXT |
+| `drug_interactions` | TEXT |
+| `faers_top5_reactions` | TEXT |
+| `dailymed_url` | TEXT |
+| `openfda_label_id` | TEXT |
+
+Indexed: 1 index(es).
 
 ### `operons` 
 _Predicted operons (co-transcribed gene units; same strand, intergenic gap <=50bp)._  
@@ -1257,7 +1355,7 @@ Rows: **40**
 Indexed: 3 index(es).
 
 ### `qsar_predictions` 
-_Out-of-fold CV and scaffold-holdout QSAR predictions for all 183 curated ChEMBL B. pseudomallei compounds._  
+_Out-of-fold CV and scaffold-holdout QSAR predictions for all 183 curated ChEMBL B. pseudomallei compounds (100% non-null Compound_IDs)._  
 Rows: **732**
 
 | column | type |
@@ -1278,8 +1376,9 @@ Rows: **732**
 | `Train_CV_r` | REAL |
 | `Test_R2` | REAL |
 | `Test_Pearson_r` | REAL |
+| `Compound_Name` | TEXT |
 
-Indexed: 3 index(es).
+Indexed: 2 index(es).
 
 ### `qsar_tukey_tiers` 
 _Tukey HSD family-wise statistical model tiering (alpha=0.05) over QSAR CV/holdout residuals._  
@@ -1508,7 +1607,7 @@ Rows: **18**
 Indexed: 1 index(es).
 
 ### `species_comparison` 
-_Comparative genomics vs avirulent B. thailandensis (RBH ortholog + % identity) and pathogenic B. mallei. Pathogenicity_candidate = present in B. mallei but absent in B. thailandensis._  
+_Comparative genomics vs avirulent B. thailandensis (RBH ortholog + % identity) and B. mallei (non-CDS loci excluded from protein BLAST orthology calls)._  
 Rows: **6,425**
 
 | column | type |
@@ -1518,7 +1617,7 @@ Rows: **6,425**
 | `Product` | TEXT |
 | `Is_Virulence` | INTEGER |
 | `Bthai_pident` | REAL |
-| `Bthai_ortholog` | INTEGER |
+| `Bthai_ortholog` | REAL |
 | `In_Bmallei` | INTEGER |
 | `Pathogenicity_candidate` | INTEGER |
 
@@ -1664,7 +1763,7 @@ Rows: **18**
 Indexed: 1 index(es).
 
 ### `target_scorecard` 
-_Integrated drug-target scorecard: Target_Priority (0-100) combining host induction, centrality, virulence, conservation, druggable family, structure, accessibility, essentiality, minus AMR._  
+_Integrated drug-target scorecard: Target_Priority combining host induction, centrality, virulence, conservation, druggable family, structure, accessibility, essentiality, minus AMR._  
 Rows: **6,425**
 
 | column | type |
@@ -1776,12 +1875,12 @@ Rows: **6,425**
 | `host_log2FC` | REAL |
 | `host_padj` | REAL |
 | `DE_Class` | TEXT |
-| `mouse_vs_pure_log2FC` | REAL |
-| `mouse_vs_pure_padj` | REAL |
 | `core_centrality` | NUM |
 | `Target_Priority` | REAL |
 | `Target_Tier` | TEXT |
 | `Final_Target_Score` | NUM |
+| `Bottleneck_Score` | REAL |
+| `Docking_Score` | REAL |
 | `Druggable_Family` | TEXT |
 | `Known_Drug_Class` | TEXT |
 
@@ -1799,9 +1898,9 @@ Rows: **2,515**
 | `padj` | REAL |
 | `Is_Virulence` | REAL |
 | `Centrality` | REAL |
+| `Final_Target_Score` | NUM |
 | `Target_Priority` | REAL |
 | `Target_Tier` | TEXT |
-| `Final_Target_Score` | REAL |
 | `Conservation_breadth` | REAL |
 | `Broad_Spectrum` | REAL |
 

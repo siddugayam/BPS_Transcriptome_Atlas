@@ -33,9 +33,9 @@ self-contained SQLite database (`database/bps_transcriptome.db`) that bundles:
 | **Differential expression** | DESeq2 results for 6 biological contrasts |
 | **Networks & modules** | Co-expression / regulatory / STRING PPI networks and functional modules |
 | **Adaptive states** | Per-sample activity of 6 adaptive axes (transport, secretion, stress…) |
-| **Drug targets & Essentiality** | Target Scorecard (`86` tables total), experimental K96243 essentiality (`PMC3950516`), RDKit CNS MPO/eNTRY & ChEMBL QSAR/SALI |
+| **Drug targets & Essentiality** | Target Scorecard (`88` tables total), UniProt biochemistry/Rhea (`gene_biochemistry_xrefs`), experimental K96243 essentiality (`PMC3950516`), RDKit CNS MPO/eNTRY & ChEMBL QSAR/SALI |
 | **Structures & MM-GBSA** | 333 RCSB PDBs, InterPro-N, AlphaFold PAE, Foldseek, SiteMap, Glide SP & Prime MM-GBSA human `ATP5F1B` selectivity |
-| **Clinical & Host** | 13 ClinicalTrials.gov trials, 27 FDA monographs, 32 Open Targets/HPA host-directed therapy targets, 90 Europe PMC papers |
+| **Clinical & Host** | 23 ClinicalTrials.gov trials, 23 US openFDA SPL labels, 27 PubChem monographs, 32 Open Targets/HPA host-directed therapy targets, 268 Europe PMC/PubMed papers |
 | **Atlas** | GPU-computed UMAP embeddings + clusters of samples and genes |
 
 > Built from already-aligned featureCounts tables (B. pseudomallei K96243 reference, NC_006350/NC_006351).
@@ -265,15 +265,16 @@ code("""display(q('''SELECT g.Gene, g.Gene_Name_Final AS Symbol, g.AMR_hit AS CA
              WHERE g.Is_AMR=1 ORDER BY d.log2FoldChange DESC LIMIT 12'''))
 print("Antibiotic-exposure samples:", len(q("SELECT 1 FROM samples WHERE Antibiotic IS NOT NULL")))""")
 
-md("""## 8e · Translational, Clinical & Structural Layers (v1.3.0)
+md("""## 8e · Translational, Clinical, Biochemistry & Structural Layers (v1.3.0–v1.5.0)
 
-ClinicalTrials.gov melioidosis studies, RDKit CNS MPO / Gram-negative eNTRY drug profiles,
-333 experimental RCSB PDB structures, Open Targets / HPA host-directed therapy targets, and Europe PMC literature.""")
+ClinicalTrials.gov melioidosis/ARV-1801 studies, official US openFDA SPL drug labels, genome-wide UniProt biochemistry (`gene_biochemistry_xrefs`), RDKit CNS MPO / Gram-negative eNTRY drug profiles, 333 experimental RCSB PDB structures, Open Targets / HPA host-directed therapy targets, and 268 Europe PMC / PubMed papers.""")
 code("""display(q("SELECT nct_id, phase, overall_status, enrollment, matched_atlas_drugs, brief_title FROM clinical_trials ORDER BY enrollment DESC LIMIT 8"))
+display(q("SELECT compound, generic_name, application_number, route, has_boxed_warning, pharm_class_moa FROM openfda_drug_labels LIMIT 10"))
+display(q("SELECT Gene, Symbol, UniProt, EC_Number, Rhea_IDs, Cofactors, Metabolic_Pathway FROM gene_biochemistry_xrefs WHERE Gene IN ('BPS_RS26365','BPS_RS23870','BPS_RS19195','BPS_RS01955')"))
 display(q("SELECT compound, category, ROUND(CNS_MPO,2) CNS_MPO, ROUND(QED,2) QED, gram_neg_entry_favorable, PAINS_alerts FROM medchem_descriptors ORDER BY CNS_MPO DESC LIMIT 10"))
 display(q("SELECT pdb_id, Symbol, Gene, ROUND(Target_Priority,1) Target_Priority, resolution_A, bound_ligands FROM experimental_pdb_structures WHERE bound_ligands IS NOT NULL ORDER BY Target_Priority DESC LIMIT 10"))
 display(q("SELECT human_symbol, functional_role, max_clinical_phase, known_hdt_drugs, ROUND(mouse_mean_tpm,1) mouse_tpm FROM host_directed_targets ORDER BY mouse_mean_tpm DESC LIMIT 8"))
-print("Curated Europe PMC papers:", q("SELECT COUNT(*) n FROM curated_literature").n[0])""")
+print("Curated Europe PMC + PubMed papers:", q("SELECT COUNT(*) n FROM curated_literature").n[0])""")
 
 md("""## 8f · Experimental Essentiality, Prime MM-GBSA Selectivity & QSAR/SALI (v1.4.0)
 

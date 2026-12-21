@@ -3,7 +3,7 @@
 *An integrated transcriptome, regulatory-network and drug-target resource for*
 ***Burkholderia pseudomallei*** *(melioidosis pathogen).*
 
-Version 1.4.0 · 212 RNA-seq samples · 18 BioProjects · 6,425 genes · 86 tables + 3 views.
+Version 1.5.0 · 212 RNA-seq samples · 18 BioProjects · 6,425 genes · 88 tables + 3 views.
 
 ---
 
@@ -45,7 +45,7 @@ limma for the sample atlas. All downstream layers were then computed and package
   centrality + virulence + conservation + druggable family + structure + accessibility − AMR); curated
   melioidosis drug catalogue with PubChem structures & drug-likeness; elite docking short-list.
 - **Structures, SiteMap druggability & Glide docking** — RefSeq/UniProt mapping; AlphaFold 3D models + **333 experimental RCSB PDB structures** (`122` K96243 genes); UniProt active/binding/DNA sites, PTMs, signal peptide, transmembrane, subcellular location; **InterPro / InterPro-N** domains, **AlphaFold PAE** rigid-domain boundaries, **Foldseek** 3D homology (`PDB100`, `CATH50`, `AFDB-SwissProt`); **Schrödinger 2026-3** `PrepWizard` + `SiteMap` pocket druggability (`SiteScore`, `Dscore`), `Glide SP` molecular docking (`92` complexes), `LigPrep` + `QikProp` 3D ADMET (`22` drugs & anti-virulence probes), and **Prime MM-GBSA** ($\Delta G_{\text{bind}}$) + human mitochondrial F1-ATPase (`ATP5F1B`, `P06576`) selectivity counter-screening ($\Delta\Delta G$, `115` receptor-ligand evaluations).
-- **Translational, Clinical, QSAR & Host-Directed Therapy (`v1.3–1.4`)** — **Experimental essentiality** (`501/505` K96243 loci mapped from Moule et al. 2014 `PMC3950516`); **ClinicalTrials.gov** (`13` trials, `29,899` participants) & **PubChem/FDA** pharmacology monographs (`27` compounds); **ChEMBL** bioactivities (`578` whole-cell MIC + `269` enzyme IC50/Ki/Kd records), **RDKit** CNS MPO / eNTRY porin profiles (`29` compounds), **scaffold-split QSAR** benchmarks (`183` molecules across 4 endpoints) with Tukey HSD tiering, and **Hussain-Rea MMPA / SALI** activity cliffs (`262` pairs, `673` cliffs); **STRING** PPI edges (`2,052`), **Reactome** host immune pathways (`604`), **Open Targets + HPA** host-directed therapy targets (`32`), and **Europe PMC** curated translational literature (`90` papers).
+- **Translational, Clinical, Biochemistry, QSAR & Host-Directed Therapy (`v1.3–1.5`)** — **Genome-wide UniProt biochemistry** (`gene_biochemistry_xrefs`, `6,425 × 28`: catalysis, Rhea IDs, cofactors, regulation, metabolic pathways, quaternary subunits, PTM processing, gene-level PMIDs); **Experimental essentiality** (`501/505` K96243 loci mapped from Moule et al. 2014 `PMC3950516`); **ClinicalTrials.gov** (`23` trials) & **official US openFDA SPL drug labels + FAERS** (`openfda_drug_labels`, `23` drugs) alongside **PubChem/FDA** monographs (`27` compounds); **ChEMBL** bioactivities (`578` whole-cell MIC + `269` enzyme IC50/Ki/Kd records), **RDKit** CNS MPO / eNTRY porin profiles (`29` compounds), **scaffold-split QSAR** benchmarks (`183` molecules across 4 endpoints, `0` NULL `Compound_ID`s) with Tukey HSD tiering, and **Hussain-Rea MMPA / SALI** activity cliffs (`262` pairs, `673` cliffs); **STRING** PPI edges (`2,052`), **Reactome** host immune pathways (`604`), **Open Targets + HPA** host-directed therapy targets (`32`), and **Europe PMC + PubMed** curated translational literature (`268` papers).
 - **Host dual-RNA-seq** — unmapped reads from infected mouse tissue quantified against GRCm39 (salmon)
   → infected-tissue host expression (`host_mouse_expression`).
 - **Comparative genomics** — reciprocal-best-hit orthology to *B. thailandensis* (avirulent) and
@@ -56,7 +56,7 @@ limma for the sample atlas. All downstream layers were then computed and package
 - **Annotation** — UniProt, GO, KEGG, Pfam/InterPro, STRING, CARD (AMR), VFDB (virulence), orthologs.
 
 ## Data records
-Single SQLite database `database/bps_transcriptome.db` (86 registered tables + 3 views, ~190 MB) — mirrored as CSV/Parquet
+Single SQLite database `database/bps_transcriptome.db` (88 registered tables + 3 views, ~195 MB) — mirrored as CSV/Parquet
 under `data/**`. Key tables: `samples`, `genes`, `expression`, `differential_expression`,
 `coexpression_edges`/`regulatory_edges`, `modules`, `adaptive_state_scores`, `gsea_results`,
 `ssgsea_*`, `drug_target_prioritization`/`target_scorecard`, `drug_molecules`, `structure_*`,
@@ -75,10 +75,10 @@ under `data/**`. Key tables: `samples`, `genes`, `expression`, `differential_exp
 ## Usage notes
 - **SQLite:** `sqlite3` / `pandas.read_sql` against `database/bps_transcriptome.db`.
 - **Web app:** `streamlit run webapp/app.py` (19 pages, incl. a per-gene target report).
-- **Static Web Portal:** `site/index.html` + `site/api/v1/*.json` (zero-server GitHub Pages / offline browser explorer).
+- **Static Web Portal:** `site/index.html` + `site/manual.html` + `site/api/v1/*.json` (7-tab zero-server GitHub Pages / offline browser server covering all 6,425 per-gene JSON endpoints).
 - **REST API:** `uvicorn webapp.api:app` (`/docs`).
 - **Notebook:** `notebooks/BPS_Transcriptome_Atlas.ipynb`.
-- **Rebuild:** `pipeline/run_pipeline.sh` (counts→analysis); `build/01..49` (package).
+- **Rebuild:** `pipeline/run_pipeline.sh` (counts→analysis); `build/01..50` (package).
 
 ## Limitations
 - Cross-study **batch effects** are corrected for visualisation and co-expression analyses, but because 15/18 studies span a single

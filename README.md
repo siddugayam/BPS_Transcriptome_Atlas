@@ -1,9 +1,10 @@
 # 🧬 BPS Transcriptome Atlas
 
-> 🌐 **Live Interactive Web Portal (v1.4.0):** https://siddugayam.github.io/BPS_Transcriptome_Atlas/  
+> 🌐 **Live Interactive Web Portal (v1.5.0):** https://siddugayam.github.io/BPS_Transcriptome_Atlas/  
 > 📖 **Technical & KaTeX Mathematical Manual (Equations F1–F18):** https://siddugayam.github.io/BPS_Transcriptome_Atlas/manual.html  
 > 🔌 **Static REST JSON v1 API (All 6,425 K96243 Genes):** https://siddugayam.github.io/BPS_Transcriptome_Atlas/api/v1/index.json  
-> 📦 **Full 190 MB SQLite Database & Parquet Release Bundle:** https://drive.google.com/drive/folders/1Ydozb6S0UQMJqrKxLtBcCmOgWrFVK-Gn
+> 📥 **Direct GitHub Release Assets (`bps_transcriptome_v1.5.0.db.gz` & Data Tarball):** https://github.com/siddugayam/BPS_Transcriptome_Atlas/releases/tag/v1.5.0  
+> 📦 **Google Drive Release Mirror:** https://drive.google.com/drive/folders/1Ydozb6S0UQMJqrKxLtBcCmOgWrFVK-Gn
 
 **A unified, public, queryable database of the *Burkholderia pseudomallei* (BPS) transcriptome
 across public RNA-seq studies — from raw expression to drug targets.**
@@ -26,11 +27,11 @@ adaptive-state scores, prioritised drug targets, and a GPU-computed transcriptom
 BPS_Transcriptome_Atlas/
 ├── README.md                     ← you are here
 ├── database/
-│   └── bps_transcriptome.db      ← the whole atlas in one SQLite file (86 tables, FTS5 search, 3 views)
+│   └── bps_transcriptome.db      ← the whole atlas in one SQLite file (88 tables, FTS5 search, 3 views)
 ├── data/                         ← same content as flat files, grouped by theme
 │   ├── expression/   raw counts, CPM, TPM, DESeq2-normalised, VST, batch-corrected VST (CSV + Parquet)
 │   ├── samples/      harmonised metadata + QC metrics for every run
-│   ├── genes/        gene catalogue + lengths + UniProt-enriched annotation + GO terms
+│   ├── genes/        gene catalogue + lengths + UniProt biochemistry/Rhea/cofactors + GO terms
 │   ├── annotation/   AMR (CARD) / virulence (VFDB) / ortholog homology flags
 │   ├── differential_expression/  DESeq2 results, 6 contrasts (incl. mouse_vs_pure)
 │   ├── networks/     co-expression, regulatory & STRING (2,052) PPI edge lists
@@ -38,9 +39,9 @@ BPS_Transcriptome_Atlas/
 │   ├── adaptive_states/  per-sample adaptive-axis scores
 │   ├── drug_targets/ scorecard + ChEMBL (847 MIC/IC50/Ki) + RDKit CNS MPO/eNTRY + QikProp 3D ADMET
 │   ├── structures/   333 RCSB PDBs + InterPro/InterPro-N + AlphaFold PAE + Foldseek + SiteMap & Glide SP
-│   ├── clinical/     13 ClinicalTrials.gov melioidosis trials + 27 FDA/PubChem pharmacology monographs
+│   ├── clinical/     23 ClinicalTrials.gov trials + 23 openFDA SPL labels + 27 PubChem pharmacology monographs
 │   ├── host_response/ 604 Reactome host immune pathways + 32 Open Targets/HPA host-directed therapy targets
-│   ├── literature/   90 Europe PMC curated open-access translational melioidosis papers
+│   ├── literature/   268 Europe PMC + PubMed curated translational melioidosis papers
 │   └── atlas/        UMAP embeddings + clusters (samples & genes)
 ├── notebooks/
 │   └── BPS_Transcriptome_Atlas.ipynb   ← the guided "Python book" (runnable, with figures)

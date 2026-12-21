@@ -38,6 +38,7 @@ Every analysis table is shipped as CSV (large matrices also as Parquet). Grouped
 | `gene_annotation.csv` | 6425 | 4 |
 | `gene_annotation.parquet` | — | Parquet binary mirror |
 | `gene_annotation_enriched.csv` | 6425 | 20 |
+| `gene_biochemistry_xrefs.csv` | 6425 | 28 |
 | `gene_go_terms.csv` | 12013 | 4 |
 | `gene_lengths.csv` | 6375 | 2 |
 | `legacy_locus_map.csv` | 5722 | 2 |
@@ -88,7 +89,7 @@ Every analysis table is shipped as CSV (large matrices also as Parquet). Grouped
 | `go_enrichment.csv` | 770 | 10 |
 | `gsea_results.csv` | 2904 | 8 |
 | `kegg_enrichment.csv` | 307 | 9 |
-| `module_activity_by_class.csv` | 6 | 12 |
+| `module_activity_by_class.csv` | 6 | 39 |
 | `module_activity_matrix.csv` | 212 | 12 |
 | `module_activity_zscores.csv` | 201 | 12 |
 | `module_function_identity.csv` | 22 | 5 |
@@ -108,7 +109,7 @@ Every analysis table is shipped as CSV (large matrices also as Parquet). Grouped
 ## Drug-target prioritisation, ChEMBL & RDKit medchem  — `data/drug_targets/`
 | file | rows | cols |
 |------|------|------|
-| `chembl_bioactivities.csv` | 847 | 18 |
+| `chembl_bioactivities.csv` | 847 | 19 |
 | `chembl_drugs_and_warnings.csv` | 31 | 16 |
 | `chembl_qsar_matrix.csv` | 183 | 7 |
 | `drug_molecules.csv` | 16 | 14 |
@@ -169,8 +170,9 @@ Every analysis table is shipped as CSV (large matrices also as Parquet). Grouped
 ## ClinicalTrials.gov & FDA/PubChem pharmacology  — `data/clinical/`
 | file | rows | cols |
 |------|------|------|
-| `clinical_trials.csv` | 13 | 16 |
+| `clinical_trials.csv` | 23 | 18 |
 | `drug_fda_pharmacology.csv` | 27 | 11 |
+| `openfda_drug_labels.csv` | 23 | 22 |
 
 ## Host dual-RNA-seq Reactome & OpenTargets/HPA host-directed therapy  — `data/host_response/`
 | file | rows | cols |
@@ -181,4 +183,9 @@ Every analysis table is shipped as CSV (large matrices also as Parquet). Grouped
 ## Europe PMC open-access translational literature  — `data/literature/`
 | file | rows | cols |
 |------|------|------|
-| `curated_literature.csv` | 90 | 11 |
+| `curated_literature.csv` | 268 | 13 |
+
+## host  — `data/host/`
+| file | rows | cols |
+|------|------|------|
+| `mouse_host_expression.csv` | 35506 | 6 |

@@ -58,6 +58,8 @@ TITLES = {"expression": "Expression matrices (genes × samples)",
           "literature": "Europe PMC open-access translational literature",
           "figures": "Figures (PNG)"}
 for cat, items in man.items():
+    if not isinstance(items, list):
+        continue
     dd.append(f"## {TITLES.get(cat, cat)}  — `data/{cat}/`")
     if cat == "figures":
         dd.append(", ".join(f"`{x}`" for x in items)); dd.append(""); continue

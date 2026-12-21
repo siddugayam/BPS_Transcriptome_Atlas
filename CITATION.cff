@@ -4,13 +4,13 @@ title: "BPS Transcriptome Atlas: an integrated Burkholderia pseudomallei transcr
 abstract: >
   A unified, openly queryable atlas of the Burkholderia pseudomallei transcriptome assembled
   from public RNA-seq studies: expression matrices, differential expression, co-expression
-  networks, functional modules, adaptive-state scores, experimental K96243 essentiality
-  (PMC3950516), Schrödinger Prime MM-GBSA human ATP5F1B selectivity counter-screening,
-  ChEMBL QSAR/MMPA models, ClinicalTrials.gov, RCSB PDB/InterPro/Foldseek structures,
-  Host-Directed Therapy targets, and antimicrobial-resistance/virulence annotation —
-  cross-referenced to UniProt, GO, KEGG, CARD, and VFDB.
-version: 1.4.0
-date-released: "2026-12-14"
+  networks, functional modules, adaptive-state scores, genome-wide UniProt biochemistry/Rhea
+  annotations, experimental K96243 essentiality (PMC3950516), Schrödinger Prime MM-GBSA human
+  ATP5F1B selectivity counter-screening, ChEMBL QSAR/MMPA models, ClinicalTrials.gov (23 trials),
+  US openFDA SPL drug labels (23 drugs), RCSB PDB/InterPro/Foldseek structures, Host-Directed
+  Therapy targets, and antimicrobial-resistance/virulence annotation — across 88 SQLite tables.
+version: 1.5.0
+date-released: "2026-12-21"
 license: MIT
 keywords:
   - Burkholderia pseudomallei
